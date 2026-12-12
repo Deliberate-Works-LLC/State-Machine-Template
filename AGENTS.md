@@ -44,6 +44,6 @@ Summary: do **not** infer "commit and push everything" unless the user explicitl
 ## Parent Context
 
 Workspace-level agent rules: `ENGINEERING-PROJECTS/AGENTS.md`
-Technical Editor Protocol v5.4: `ENGINEERING-PROJECTS/templates/technical_editor_protocol_v5.4.md`
+Technical Editor Protocol v6.0: `ENGINEERING-PROJECTS/templates/technical_editor_protocol_v6.0.md`
 
 
