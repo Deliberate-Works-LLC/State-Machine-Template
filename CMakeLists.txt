@@ -44,6 +44,15 @@ set(SM_DIMENSION_DEFS
     SM_EVENT_COUNT=${SM_EVENT_COUNT}U
 )
 
+# Feature matrix (v4.2, W8 / D22): any other NAME=VALUE compile definitions for
+# the WHOLE build -- library, examples and tests alike -- e.g.
+#     cmake -DSM_EXTRA_DEFS="SM_FEATURE_ASSERT=0U;SM_EVENT_QUEUE_SIZE=1U" ..
+# They travel exactly like the dimensions (PUBLIC), so the application and the
+# library cannot disagree about them. tests/CMakeLists.txt drops its own
+# default for any NAME given here instead of defining it twice.
+set(SM_EXTRA_DEFS "" CACHE STRING "Extra NAME=VALUE definitions for the whole build (feature matrix)")
+set(SM_BUILD_DEFS ${SM_DIMENSION_DEFS} ${SM_EXTRA_DEFS})
+
 # Platform selection (default to simulation)
 set(SM_PLATFORM "SIMULATION" CACHE STRING "Target platform (SIMULATION, STM32, ESP32, RP2040, CUSTOM)")
 set_property(CACHE SM_PLATFORM PROPERTY STRINGS "SIMULATION" "STM32" "ESP32" "RP2040" "CUSTOM")
@@ -98,7 +107,7 @@ target_include_directories(sm_platform_defaults PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
-target_compile_definitions(sm_platform_defaults PUBLIC ${SM_DIMENSION_DEFS})
+target_compile_definitions(sm_platform_defaults PUBLIC ${SM_BUILD_DEFS})
 
 # SM_Platform_SimTick is declared and defined only when SM_PLATFORM_SIM is set.
 # Header auto-detection sets it on non-ARM, non-POSIX hosts only, so say so
@@ -123,7 +132,7 @@ target_include_directories(sm_framework PUBLIC
 # file). SM_Init additionally verifies this at runtime -- a consumer built
 # against an installed archive with different values is rejected instead of
 # silently misbehaving.
-target_compile_definitions(sm_framework PUBLIC ${SM_DIMENSION_DEFS})
+target_compile_definitions(sm_framework PUBLIC ${SM_BUILD_DEFS})
 
 # Link platform defaults so downstream targets get them automatically.
 # Users who provide their own platform can link sm_framework without

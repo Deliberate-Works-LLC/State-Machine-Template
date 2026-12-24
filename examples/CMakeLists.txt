@@ -29,7 +29,13 @@ target_link_libraries(simulation_example PRIVATE
     sm_framework
 )
 
+# Two examples use time events (SM_TimeEvt_*), which exist only when
+# SM_FEATURE_TIME_EVENTS is on. The feature matrix turns it off through
+# SM_EXTRA_DEFS (see the root CMakeLists.txt); those two are then not built.
+string(REGEX MATCH "SM_FEATURE_TIME_EVENTS=\\(?0" SM_TIME_EVENTS_OFF "${SM_EXTRA_DEFS}")
+
 # Blinky example: timer events
+if(NOT SM_TIME_EVENTS_OFF)
 add_executable(blinky_example
     blinky_example.c
 )
@@ -37,6 +43,7 @@ add_executable(blinky_example
 target_link_libraries(blinky_example PRIVATE
     sm_framework
 )
+endif()
 
 # Sensor pipeline: guard conditions
 add_executable(sensor_pipeline_example
@@ -50,6 +57,7 @@ target_link_libraries(sensor_pipeline_example PRIVATE
 # Tickless idle: SM_GetNextDeadline vs. a 1 ms polling loop. The example
 # returns non-zero if the two runs end in different states; tests/CMakeLists.txt
 # registers it with ctest (enable_testing() runs after this directory is read).
+if(NOT SM_TIME_EVENTS_OFF)
 add_executable(tickless_idle_example
     tickless_idle_example.c
 )
@@ -57,6 +65,7 @@ add_executable(tickless_idle_example
 target_link_libraries(tickless_idle_example PRIVATE
     sm_framework
 )
+endif()
 
 # Error recovery: 3-tier error handling
 add_executable(error_recovery_example

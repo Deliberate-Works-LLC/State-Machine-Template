@@ -305,9 +305,14 @@ static void test_init_null_sm(void)
         .initial_state = TEST_STATE_INIT,
     };
 
+#if SM_FEATURE_ASSERT
     TEST_EXPECT_ASSERT(SM_Init(NULL, &cfg));
     TEST_ASSERT_EQUAL_INT(100, test_assert_id);
     TEST_ASSERT_EQUAL_STRING("sm_engine", test_assert_module);
+#else /* ASSERT=0: assertions compiled out, check the return-value path */
+    TEST_ASSERT_FALSE(SM_Init(NULL, &cfg));
+    TEST_ASSERT_FALSE(test_assert_fired);
+#endif /* SM_FEATURE_ASSERT */
 }
 
 /* =============================================================================
@@ -318,9 +323,14 @@ static void test_init_null_config(void)
 {
     SM_Context_t ctx;
 
+#if SM_FEATURE_ASSERT
     TEST_EXPECT_ASSERT(SM_Init(&ctx, NULL));
     TEST_ASSERT_EQUAL_INT(101, test_assert_id);
     TEST_ASSERT_EQUAL_STRING("sm_engine", test_assert_module);
+#else /* ASSERT=0: assertions compiled out, check the return-value path */
+    TEST_ASSERT_FALSE(SM_Init(&ctx, NULL));
+    TEST_ASSERT_FALSE(test_assert_fired);
+#endif /* SM_FEATURE_ASSERT */
 }
 
 /* =============================================================================
@@ -338,8 +348,13 @@ static void test_init_null_states(void)
         .initial_state = TEST_STATE_INIT,
     };
 
+#if SM_FEATURE_ASSERT
     TEST_EXPECT_ASSERT(SM_Init(&ctx, &cfg_no_states));
     TEST_ASSERT_EQUAL_INT(102, test_assert_id);
+#else /* ASSERT=0: assertions compiled out, check the return-value path */
+    TEST_ASSERT_FALSE(SM_Init(&ctx, &cfg_no_states));
+    TEST_ASSERT_FALSE(test_assert_fired);
+#endif /* SM_FEATURE_ASSERT */
 }
 
 static void test_init_null_transitions(void)
@@ -352,8 +367,13 @@ static void test_init_null_transitions(void)
         .initial_state = TEST_STATE_INIT,
     };
 
+#if SM_FEATURE_ASSERT
     TEST_EXPECT_ASSERT(SM_Init(&ctx, &cfg_no_trans));
     TEST_ASSERT_EQUAL_INT(103, test_assert_id);
+#else /* ASSERT=0: assertions compiled out, check the return-value path */
+    TEST_ASSERT_FALSE(SM_Init(&ctx, &cfg_no_trans));
+    TEST_ASSERT_FALSE(test_assert_fired);
+#endif /* SM_FEATURE_ASSERT */
 }
 
 /* =============================================================================
@@ -370,8 +390,13 @@ static void test_init_invalid_initial_state(void)
         .initial_state = SM_STATE_COUNT, /* out of range */
     };
 
+#if SM_FEATURE_ASSERT
     TEST_EXPECT_ASSERT(SM_Init(&ctx, &cfg_bad_state));
     TEST_ASSERT_EQUAL_INT(104, test_assert_id);
+#else /* ASSERT=0: assertions compiled out, check the return-value path */
+    TEST_ASSERT_FALSE(SM_Init(&ctx, &cfg_bad_state));
+    TEST_ASSERT_FALSE(test_assert_fired);
+#endif /* SM_FEATURE_ASSERT */
 }
 
 /* =============================================================================

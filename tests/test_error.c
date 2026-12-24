@@ -311,9 +311,16 @@ void test_critical_lock_dis_corruption_fires_assertion_710(void)
     s_ctx.error.critical_lock_dis = 0x00U;  /* Should be ~1U = 0xFE */
 
     /* SM_Error_IsCriticalLock should detect the mismatch and fire assertion 710 */
+#if SM_FEATURE_ASSERT
     TEST_EXPECT_ASSERT(SM_Error_IsCriticalLock(s_sm));
     TEST_ASSERT_EQUAL_STRING("sm_error", test_assert_module);
     TEST_ASSERT_EQUAL_INT(710, test_assert_id);
+#else /* ASSERT=0: assertions compiled out, check the return-value path */
+    /* Verification is compiled out, so the corruption is not detected: the
+     * stored flag is returned as is and nothing fires. */
+    TEST_ASSERT_TRUE(SM_Error_IsCriticalLock(s_sm));
+    TEST_ASSERT_FALSE(test_assert_fired);
+#endif /* SM_FEATURE_ASSERT */
 }
 
 /* =============================================================================
@@ -734,6 +741,7 @@ void test_minor_accessors_reject_null_handle(void)
 {
     uint32_t at = 0U;
 
+#if SM_FEATURE_ASSERT
     TEST_EXPECT_ASSERT((void)SM_Error_IsMinorActive(NULL));
     TEST_ASSERT_EQUAL_INT(750, test_assert_id);
 
@@ -744,13 +752,25 @@ void test_minor_accessors_reject_null_handle(void)
     test_assert_clear();
     TEST_EXPECT_ASSERT(SM_Error_ClearMinor(NULL));
     TEST_ASSERT_EQUAL_INT(753, test_assert_id);
+#else /* ASSERT=0: assertions compiled out, check the return-value path */
+    TEST_ASSERT_FALSE(SM_Error_IsMinorActive(NULL));
+    TEST_ASSERT_FALSE(SM_Error_GetMinorTimestamp(NULL, &at));
+    TEST_ASSERT_EQUAL_UINT32(0U, at);
+    SM_Error_ClearMinor(NULL);  /* must return without touching anything */
+    TEST_ASSERT_FALSE(test_assert_fired);
+#endif /* SM_FEATURE_ASSERT */
 }
 
 void test_get_minor_timestamp_rejects_null_out(void)
 {
     TEST_ASSERT_TRUE(SM_Error_Report(s_sm, SM_ERROR_MINOR, 1U));
+#if SM_FEATURE_ASSERT
     TEST_EXPECT_ASSERT((void)SM_Error_GetMinorTimestamp(s_sm, NULL));
     TEST_ASSERT_EQUAL_INT(752, test_assert_id);
+#else /* ASSERT=0: assertions compiled out, check the return-value path */
+    TEST_ASSERT_FALSE(SM_Error_GetMinorTimestamp(s_sm, NULL));
+    TEST_ASSERT_FALSE(test_assert_fired);
+#endif /* SM_FEATURE_ASSERT */
 }
 
 int main(void)

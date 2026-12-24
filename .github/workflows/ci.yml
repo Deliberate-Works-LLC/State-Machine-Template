@@ -1,0 +1,68 @@
+# Continuous integration for the state machine framework (v4.2, W8 / D22).
+#
+# Every job runs commands that also run locally:
+#   compile sweep   python tools/feature_matrix.py --only <name>
+#   ctest           python tools/feature_matrix.py --only <name>   (ctest configs)
+#   graph + models  python -m graphify.watch .   and   python -m smgen validate --strict
+#
+# NOTE (2026-12-24): this workflow file was written and its commands were run
+# locally, but the workflow itself has NOT been run on GitHub Actions yet. The
+# first push will be its first run; expect to fix YAML or runner differences.
+#
+# Unity is downloaded by tests/CMakeLists.txt (FetchContent), so the ctest jobs
+# need network access to github.com.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  compile-sweep:
+    # Library + examples under each feature configuration, -Werror, no tests.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [all-features, parent-fallback, debug-off, extremes, watchdog, static-assert]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - run: python tools/feature_matrix.py --work "$RUNNER_TEMP/fm" --only ${{ matrix.config }}
+
+  ctest:
+    # Full ctest, with the same -Werror, on the three configurations that
+    # matter: shipped defaults, everything off, and assertions off.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [default, minimal, assert-off]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - run: python tools/feature_matrix.py --work "$RUNNER_TEMP/fm" --only ${{ matrix.config }}
+
+  graph-and-models:
+    # graphify G-checks must report no ERROR; every model must validate.
+    # arm-none-eabi-gcc is deliberately not installed: the size report is
+    # pinned to the toolchain recorded in the README, and a different
+    # distribution version would fail the drift test for the wrong reason.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: graphify G-checks
+        run: |
+          python -m graphify.watch . | tee graphify.out
+          grep -q "G-checks: 0 ERROR" graphify.out
+      - name: smgen validate --strict
+        run: python -m smgen validate --strict models/blinky.toml models/basic.toml models/sensor_pipeline.toml

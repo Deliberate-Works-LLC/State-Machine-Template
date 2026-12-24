@@ -37,11 +37,10 @@ static void action_count(SM_Handle_t sm, uint16_t event, uint32_t data)
 }
 
 static const SM_StateDesc_t states[2] = {
-    /* on_entry, on_execute, on_exit, timeout_ms, min_dwell_ms
-     * No on_execute anywhere: a state that polls would answer "now" to
+    /* No on_execute anywhere: a state that polls would answer "now" to
      * SM_GetNextDeadline every time and the machine could never idle. */
-    { NULL, NULL, NULL, 200U, 0U },
-    { NULL, NULL, NULL,   0U, 0U },
+    [STATE_WAITING] = { .timeout_ms = 200U },
+    [STATE_WORKING] = { .timeout_ms = 0U },
 };
 
 static const SM_Transition_t transitions[] = {

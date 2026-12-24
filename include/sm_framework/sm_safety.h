@@ -48,8 +48,13 @@ extern "C" {
  *
  * Creates a static const string used by SM_REQUIRE / SM_ASSERT_ID / SM_INVARIANT.
  */
+#if defined(__GNUC__) || defined(__clang__)
+#define SM_DEFINE_MODULE(name_) \
+    static char const sm_this_module_[] __attribute__((unused)) = name_
+#else
 #define SM_DEFINE_MODULE(name_) \
     static char const sm_this_module_[] = name_
+#endif
 
 #if SM_FEATURE_ASSERT
 

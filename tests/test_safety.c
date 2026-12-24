@@ -100,10 +100,17 @@ void test_dis_verify_fires_on_corruption(void)
     /* Inject corruption: wrong inverse */
     shadow = 0xBEEFU;
 
+#if SM_FEATURE_ASSERT
     TEST_EXPECT_ASSERT(SM_DIS_VERIFY(field, shadow, uint16_t, 900));
 
     TEST_ASSERT_EQUAL_STRING("test_safety", test_assert_module);
     TEST_ASSERT_EQUAL_INT(900, test_assert_id);
+#else /* ASSERT=0: verification is compiled out, so nothing fires; the
+         shadow is still the corrupted value we injected */
+    SM_DIS_VERIFY(field, shadow, uint16_t, 900);
+    TEST_ASSERT_FALSE(test_assert_fired);
+    TEST_ASSERT_EQUAL_HEX16(0xBEEFU, shadow);
+#endif /* SM_FEATURE_ASSERT */
 }
 
 /* =============================================================================
@@ -148,10 +155,17 @@ void test_corrupted_state_dis_detected_on_process(void)
     /* Inject bad state_dis */
     sm.state_dis = 0xBEEFU;
 
+#if SM_FEATURE_ASSERT
     TEST_EXPECT_ASSERT(SM_Process(&sm));
 
     TEST_ASSERT_EQUAL_STRING("sm_engine", test_assert_module);
     TEST_ASSERT_EQUAL_INT(201, test_assert_id);
+#else /* ASSERT=0: DIS verification is compiled out; the corruption goes
+         undetected, SM_Process still returns and the state is unchanged */
+    SM_Process(&sm);
+    TEST_ASSERT_FALSE(test_assert_fired);
+    TEST_ASSERT_EQUAL_UINT16(TEST_STATE_INIT, sm.current_state);
+#endif /* SM_FEATURE_ASSERT */
 }
 
 /* =============================================================================
@@ -165,10 +179,16 @@ void test_corrupted_init_dis_detected_on_process(void)
     /* Inject bad init_dis */
     sm.init_dis = 0xAAU;
 
+#if SM_FEATURE_ASSERT
     TEST_EXPECT_ASSERT(SM_Process(&sm));
 
     TEST_ASSERT_EQUAL_STRING("sm_engine", test_assert_module);
     TEST_ASSERT_EQUAL_INT(200, test_assert_id);
+#else /* ASSERT=0: undetected, as above */
+    SM_Process(&sm);
+    TEST_ASSERT_FALSE(test_assert_fired);
+    TEST_ASSERT_EQUAL_UINT16(TEST_STATE_INIT, sm.current_state);
+#endif /* SM_FEATURE_ASSERT */
 }
 
 /* =============================================================================
@@ -184,10 +204,15 @@ void test_corrupted_critical_lock_dis_detected(void)
      * Inject corruption into the DIS shadow. */
     sm.error.critical_lock_dis = 0x42U;
 
+#if SM_FEATURE_ASSERT
     TEST_EXPECT_ASSERT(SM_Error_IsCriticalLock(&sm));
 
     TEST_ASSERT_EQUAL_STRING("sm_error", test_assert_module);
     TEST_ASSERT_EQUAL_INT(710, test_assert_id);
+#else /* ASSERT=0: not detected; the stored flag (false) comes back */
+    TEST_ASSERT_FALSE(SM_Error_IsCriticalLock(&sm));
+    TEST_ASSERT_FALSE(test_assert_fired);
+#endif /* SM_FEATURE_ASSERT */
 }
 
 /* =============================================================================
@@ -196,11 +221,16 @@ void test_corrupted_critical_lock_dis_detected(void)
 
 void test_require_fires_with_correct_module_and_id(void)
 {
+#if SM_FEATURE_ASSERT
     TEST_EXPECT_ASSERT(SM_REQUIRE(555, false));
 
     /* SM_DEFINE_MODULE("test_safety") at file scope sets the module name */
     TEST_ASSERT_EQUAL_STRING("test_safety", test_assert_module);
     TEST_ASSERT_EQUAL_INT(555, test_assert_id);
+#else /* ASSERT=0: the macro is ((void)0) */
+    SM_REQUIRE(555, false);
+    TEST_ASSERT_FALSE(test_assert_fired);
+#endif /* SM_FEATURE_ASSERT */
 }
 
 /* =============================================================================

@@ -152,41 +152,74 @@ void test_fingerprint_depends_on_context_size(void)
 /* Assertion 107 in isolation: right dimensions, wrong fingerprint. */
 void test_wrong_fingerprint_fires_107(void)
 {
+#if SM_FEATURE_ASSERT
     TEST_EXPECT_ASSERT(
         (void)SM_Init_(s_sm, &s_cfg,
                        (uint16_t)SM_STATE_COUNT, (uint16_t)SM_EVENT_COUNT,
                        (uint32_t)SM_ABI_FINGERPRINT ^ 0x5A5A5A5AU));
     TEST_ASSERT_EQUAL_STRING("sm_engine", test_assert_module);
     TEST_ASSERT_EQUAL_INT(107, test_assert_id);
+#else /* ASSERT=0: assertions compiled out, check the return-value path */
+    TEST_ASSERT_FALSE(
+        SM_Init_(s_sm, &s_cfg,
+                 (uint16_t)SM_STATE_COUNT, (uint16_t)SM_EVENT_COUNT,
+                 (uint32_t)SM_ABI_FINGERPRINT ^ 0x5A5A5A5AU));
+    TEST_ASSERT_FALSE(test_assert_fired);
+#endif /* SM_FEATURE_ASSERT */
 }
 
 /* v4.1's dimension guard had no test of its own. It gets one here. */
 void test_wrong_state_count_fires_105(void)
 {
+#if SM_FEATURE_ASSERT
     TEST_EXPECT_ASSERT(
         (void)SM_Init_(s_sm, &s_cfg,
                        (uint16_t)(SM_STATE_COUNT + 1U),
                        (uint16_t)SM_EVENT_COUNT,
                        (uint32_t)SM_ABI_FINGERPRINT));
     TEST_ASSERT_EQUAL_INT(105, test_assert_id);
+#else /* ASSERT=0: assertions compiled out, check the return-value path */
+    TEST_ASSERT_FALSE(
+        SM_Init_(s_sm, &s_cfg,
+                 (uint16_t)(SM_STATE_COUNT + 1U),
+                 (uint16_t)SM_EVENT_COUNT,
+                 (uint32_t)SM_ABI_FINGERPRINT));
+    TEST_ASSERT_FALSE(test_assert_fired);
+#endif /* SM_FEATURE_ASSERT */
 }
 
 void test_wrong_event_count_fires_106(void)
 {
+#if SM_FEATURE_ASSERT
     TEST_EXPECT_ASSERT(
         (void)SM_Init_(s_sm, &s_cfg,
                        (uint16_t)SM_STATE_COUNT,
                        (uint16_t)(SM_EVENT_COUNT + 1U),
                        (uint32_t)SM_ABI_FINGERPRINT));
     TEST_ASSERT_EQUAL_INT(106, test_assert_id);
+#else /* ASSERT=0: assertions compiled out, check the return-value path */
+    TEST_ASSERT_FALSE(
+        SM_Init_(s_sm, &s_cfg,
+                 (uint16_t)SM_STATE_COUNT,
+                 (uint16_t)(SM_EVENT_COUNT + 1U),
+                 (uint32_t)SM_ABI_FINGERPRINT));
+    TEST_ASSERT_FALSE(test_assert_fired);
+#endif /* SM_FEATURE_ASSERT */
 }
 
 static void attempt_bad_fingerprint(void)
 {
+#if SM_FEATURE_ASSERT
     TEST_EXPECT_ASSERT(
         (void)SM_Init_(s_sm, &s_cfg,
                        (uint16_t)SM_STATE_COUNT, (uint16_t)SM_EVENT_COUNT,
                        (uint32_t)SM_ABI_FINGERPRINT ^ 0x5A5A5A5AU));
+#else /* ASSERT=0: the rejection is the return value */
+    TEST_ASSERT_FALSE(
+        SM_Init_(s_sm, &s_cfg,
+                 (uint16_t)SM_STATE_COUNT, (uint16_t)SM_EVENT_COUNT,
+                 (uint32_t)SM_ABI_FINGERPRINT ^ 0x5A5A5A5AU));
+#endif /* SM_FEATURE_ASSERT */
 }
 
 void test_rejected_init_leaves_context_untouched(void)
@@ -231,14 +264,23 @@ void test_v41_dimension_guard_does_not_catch_it(void)
 /* v4.2's does. */
 void test_queue_size_mismatch_is_rejected_at_init(void)
 {
+#if SM_FEATURE_ASSERT
     TEST_EXPECT_ASSERT((void)SM_Init(s_sm, &s_cfg));
     TEST_ASSERT_EQUAL_STRING("sm_engine", test_assert_module);
     TEST_ASSERT_EQUAL_INT(107, test_assert_id);
+#else /* ASSERT=0: the rejection is the return value */
+    TEST_ASSERT_FALSE(SM_Init(s_sm, &s_cfg));
+    TEST_ASSERT_FALSE(test_assert_fired);
+#endif /* SM_FEATURE_ASSERT */
 }
 
 static void attempt_mismatched_init(void)
 {
+#if SM_FEATURE_ASSERT
     TEST_EXPECT_ASSERT((void)SM_Init(s_sm, &s_cfg));
+#else /* ASSERT=0: the rejection is the return value */
+    TEST_ASSERT_FALSE(SM_Init(s_sm, &s_cfg));
+#endif /* SM_FEATURE_ASSERT */
 }
 
 void test_rejected_init_leaves_context_untouched(void)

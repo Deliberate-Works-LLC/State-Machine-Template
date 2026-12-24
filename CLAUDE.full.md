@@ -77,7 +77,7 @@ state-machine-template/
 │   ├── test_parent_alias.c     # 3 tests: deprecated SM_FEATURE_HSM / SM_HSM_MAX_DEPTH names (W4)
 │   ├── test_next_deadline.c    # 17 tests: SM_GetNextDeadline sources, wrap, sleep-as-told; watchdog kick contract (W5)
 │   ├── test_real_library.c     # 5 tests: links the SHIPPED sm_framework target, dims from the build only (W7)
-│                               # (305 RUN_TEST cases across 26 suites; 31 ctest targets incl. the tickless example)
+│                               # (305 RUN_TEST cases across 26 suites; 31 ctest targets incl. the tickless example; `tools/feature_matrix.py` runs 8 configurations)
 ├── CMakeLists.txt          # Build system (cmake 3.15+, C99)
 ├── Quick-Guide.md          # v4.1 quick reference
 ├── MIGRATION.md            # v2→v3 migration guide
@@ -151,7 +151,7 @@ See `docs_dev/task_plan.md` for full rationale. Key: D6 frontEvt, D7 DIS, D8 bou
 Directive brief: `docs_dev/state-machine-template_execution-brief_v1.0.md`
 (decisions D18–D24, work order W1–W8). Its **§0a EXECUTION STATUS** block records
 what has run. **W1, W2a, W2b, W3 are DONE** (commits `77a1a11`, `609b93f`,
-`ffdc2f7`, `d437af0`); **W4, W5, W6, W7 DONE 2026-12-24** (see the brief's §0a and `git log`). Framework is at **4.2.0**. One commit per item; do not
+`ffdc2f7`, `d437af0`); **W4, W5, W6, W7, W8 DONE 2026-12-24** (see the brief's §0a and `git log`). Framework is at **4.2.0**. One commit per item; do not
 batch. §5's verification protocol is mandatory.
 
 - [x] **W4 — parent-fallback rename (D19). DONE 2026-12-24.** `SM_FEATURE_HSM` →
@@ -180,7 +180,9 @@ batch. §5's verification protocol is mandatory.
       v4.1 fix is never exercised by `ctest`. Derive the defs from the root
       cache vars and add one test that links the real `sm_framework` target.
       Prerequisite for W8 meaning anything.
-- [ ] **W8 — feature matrix + CI (D22).** 8-config compile sweep + full `ctest`
+- [x] **W8 — feature matrix + CI (D22). DONE 2026-12-24** (see the W8 notes below;
+      the workflow file exists but has NOT been run on GitHub Actions).
+      8-config compile sweep + full `ctest`
       on 3, as the first `.github/workflows/`. **Named cost:** the `ASSERT=0`
       config breaks every `TEST_EXPECT_ASSERT` case and must instead assert the
       return-value path — which is finding 3.4's untested branch and the whole
@@ -411,6 +413,40 @@ which fail at any other dimension. It now asserts the application's counts equal
 the library's (new helpers `test_lib_state_count` / `test_lib_event_count`), the
 same claim without the default baked in; flagged for the owner. Not done:
 dimensions at the extremes (255 / 65534) are W8's config 6.
+
+**W8 (D22) -- DONE 2026-12-24.** `python tools/feature_matrix.py` (stdlib only;
+`--list`, `--only NAME`, `--work DIR`) builds library + examples with `-Werror`
+under 8 configurations and runs full `ctest` (also `-Werror`) on three:
+`default` (31/31), `minimal` (18/18 of the tests that apply), `assert-off`
+(31/31); compile-only: `all-features`, `parent-fallback`, `debug-off`,
+`extremes` (255 states, 65534 events, queue 64, 64 time events), `watchdog`;
+plus a `static-assert` check that out-of-range dimensions stop the compile on
+both `SM_STATIC_ASSERT` paths (C99 negative-array typedef, which is what the
+project builds with, and C11 `_Static_assert`). Mechanism: `-DSM_EXTRA_DEFS="NAME=VAL;..."`
+reaches the library, the examples and the tests (PUBLIC, like the dimensions);
+`tests/CMakeLists.txt` drops its own default for any NAME so nothing is defined
+twice. **`ASSERT=0` dual-mode tests:** every `TEST_EXPECT_ASSERT` case in
+`test_engine`, `test_error`, `test_safety`, `test_abi_guard` has the original
+code under `#if SM_FEATURE_ASSERT` (textually unchanged) and an `#else` that
+asserts the return-value path (`SM_Init` returns false and leaves the context
+untouched; MINOR accessors return false / no-op on NULL), or, where the check
+is compiled out (DIS verification), that nothing fires and the corruption goes
+undetected. **Not run in a configuration** (CMake prints `test X not built` at
+configure): tests of a feature the configuration turned off (`test_time_events`,
+`test_next_deadline`, `test_deferred`, `test_debug`, `test_debug_null_safe`,
+`test_rt_transition`, `test_integration`, the tickless example and `blinky`);
+`test_event_queue`, `test_isr_interleave` and `test_abi_guard_mismatch` assume a
+queue of 8 (`MIN_QUEUE 8`), so a queue of 1 is covered by the other 18 tests and
+by the compile sweep, not by those. Two defects found by the sweep and fixed:
+`SM_DEFINE_MODULE` left `sm_this_module_` unused at `ASSERT=0` (10 warnings;
+now `__attribute__((unused))` on GNU/clang), and the new tickless example used
+positional initialisers (warns once `parent` exists). `.github/workflows/ci.yml`
+runs the same script plus `python -m graphify.watch .` (0 ERROR) and
+`smgen validate --strict`; ARM GCC is deliberately not installed there (the
+size report is pinned to 14.3.1). Detector proof: removing the `return false` on
+the ABI-fingerprint mismatch in `SM_Init` fails `test_abi_guard` and
+`test_abi_guard_mismatch` at `ASSERT=0` (30 targets, 3 failed incl. a
+graphify test in the mutant copy).
 
 Detector proof: new API cannot fail against pre-W3 HEAD except by link error,
 which proves dependency, not detection — so the accessors were **mutated**
