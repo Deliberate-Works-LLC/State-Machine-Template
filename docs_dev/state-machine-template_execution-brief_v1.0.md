@@ -39,7 +39,7 @@ nothing had leaked. `.gitignore` now uses a `build*/` glob.
 | W2a ISR harness | **DONE** | `609b93f` |
 | W3 MINOR accessors | **DONE** | `d437af0` |
 | W4 parent-fallback rename | **DONE** 2026-12-24 | see `git log` (`v4.2 W4`) |
-| W5 HAL disposition | open | — |
+| W5 HAL disposition | **DONE** 2026-12-24 | see `git log` (`v4.2 W5`) |
 | W6 doc/measurement truth | open | — |
 | W7 test-build divergence | open | — |
 | W8 feature matrix + CI | open | — |

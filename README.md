@@ -168,6 +168,7 @@ The same applies to any macro that changes `SM_Context_t`'s layout -- `SM_EVENT_
 | Flag | Default | Description |
 |------|---------|-------------|
 | `SM_FEATURE_PARENT_FALLBACK` | 0 | Parent-state handler lookup (not UML HSM: intermediate entry/exit actions do not run, no LCA, no initial substates, no history; `smgen` rejects a `parent` key) |
+| `SM_FEATURE_WATCHDOG` | 0 | `SM_Process` calls `SM_Platform_WatchdogKick()` once per completed pass; a locked or wedged machine stops kicking. The application still starts/stops the watchdog |
 | `SM_FEATURE_RUNTIME_TRANSITIONS` | 0 | `SM_AddTransition()` API for runtime table modification |
 | `SM_FEATURE_STATISTICS` | 0 | Transition counts, event counts, per-state entry counts |
 | `SM_FEATURE_DEBUG` | 1 | Debug output subsystem (0 = all debug compiles to zero) |
@@ -183,11 +184,32 @@ The same applies to any macro that changes `SM_Context_t`'s layout -- `SM_EVENT_
 bool SM_Init(SM_Handle_t sm, const SM_Config_t *config);
 void SM_Process(SM_Handle_t sm);
 void SM_Reset(SM_Handle_t sm);
+bool SM_GetNextDeadline(SM_Handle_t sm, uint32_t *out_ms);
 ```
 
 - `SM_Init` -- initialize instance with config (state descriptors, transitions, initial state). Returns false on invalid params.
 - `SM_Process` -- run one cycle: on_execute, timeout check, time-event tick, then drain up to `SM_MAX_EVENTS_PER_PROCESS` events with atomic exit→action→entry per transition. Call periodically.
 - `SM_Reset` -- flush queue, clear errors, return to initial state (entry runs on the next `SM_Process`). Blocked if critical lock is active.
+- `SM_GetNextDeadline` -- the absolute `SM_Platform_GetTimeMs()` time at which `SM_Process` next has work (pending entry, polling `on_execute`, queued event, `min_dwell_ms`, state timeout, armed time events); `false` when nothing is due. The framework never sleeps by itself -- see **Tickless idle** below.
+
+### Tickless idle
+
+Query and sleep with interrupts masked so an ISR cannot post an event between the answer and the wait:
+
+```c
+SM_Process(sm);
+SM_Platform_EnterCritical();
+uint32_t wake;
+bool timed = SM_GetNextDeadline(sm, &wake);
+bool due   = timed && ((uint32_t)(SM_Platform_GetTimeMs() - wake) < 0x80000000UL);
+if (!due) {
+    /* if (timed) arm a wake-up timer for `wake` */
+    SM_Platform_EnterSleep(SM_SLEEP_LIGHT);   /* WFI: a pending interrupt still wakes it */
+}
+SM_Platform_ExitCritical();
+```
+
+A state with an `on_execute` callback is polled every cycle, so it always answers "now" and the machine cannot idle in it. Deferred events do not count (they only move on a recall from a callback). `examples/tickless_idle_example.c` runs one machine as a 1 ms polling loop and as a tickless loop and checks both end identically (1001 versus 11 `SM_Process` calls over 1000 ms).
 
 ### Event Posting
 
@@ -299,7 +321,7 @@ The framework uses weak-symbol defaults (`sm_platform_weak.c`) that provide a si
 | `SM_Platform_EnterCritical()` | Disable interrupts / take mutex (nestable) | Yes |
 | `SM_Platform_ExitCritical()` | Re-enable interrupts / release mutex | Yes |
 | `SM_Platform_GetCriticalNesting()` | Query nesting depth | Optional |
-| `SM_Platform_IsTimeout()` | Timeout check with 32-bit wrap handling | Optional |
+| `SM_Platform_IsTimeout()` | Application utility, 32-bit wrap-safe. The engine does not call it; overriding it does not change engine timing | Optional |
 | `SM_Platform_OutputInit()` | Initialize debug output interface | Optional |
 | `SM_Platform_OutputSend()` | Send bytes to debug interface | Optional |
 | `SM_Platform_Assert()` | Assertion failure handler | Recommended |
@@ -308,12 +330,12 @@ The framework uses weak-symbol defaults (`sm_platform_weak.c`) that provide a si
 
 | Function | Purpose |
 |----------|---------|
-| `SM_Platform_WatchdogStart/Stop/Kick()` | Watchdog timer control |
+| `SM_Platform_WatchdogStart/Stop/Kick()` | Watchdog timer control. With `SM_FEATURE_WATCHDOG` the engine calls `Kick`; `Start`/`Stop` stay with the application |
 | `SM_Platform_EnterSleep/ExitSleep()` | Low-power sleep modes (light/deep/standby) |
-| `SM_Platform_NVS_Write/Read()` | Non-volatile storage (key-value, 16-bit keys) |
-| `SM_Platform_GetResetReason()` | Last reset cause (POR, watchdog, software, external, brownout) |
-| `SM_Platform_HasCapability()` | Runtime query of available subsystems |
-| `SM_Platform_SimTick()` | Advance simulation time (test/sim builds only) |
+| `SM_Platform_NVS_Write/Read()` | Non-volatile storage (key-value, 16-bit keys). Application-facing; the engine never calls it |
+| `SM_Platform_GetResetReason()` | Last reset cause (POR, watchdog, software, external, brownout). Application-facing |
+| `SM_Platform_HasCapability()` | Runtime query of available subsystems. Application-facing |
+| `SM_Platform_SimTick()` | Advance simulation time. Declared only when `SM_PLATFORM_SIM` is set (CMake sets it for `SM_PLATFORM=SIMULATION`) |
 
 ### Example: STM32 port
 
@@ -346,7 +368,7 @@ The framework auto-detects the target at compile time and defines exactly one of
 - `SM_PLATFORM_POSIX` -- Linux/Unix/macOS
 - `SM_PLATFORM_SIM` -- Windows simulation, other
 
-Override by pre-defining before including the framework headers.
+Override by pre-defining before including the framework headers. Auto-detection only picks `SM_PLATFORM_SIM` on non-ARM, non-POSIX hosts; a Linux or macOS host build that uses `SM_Platform_SimTick()` must pass `-DSM_PLATFORM_SIM=1`.
 
 ## Examples
 
@@ -378,7 +400,7 @@ Optimize for constrained targets:
 
 ## Testing
 
-The framework includes 283 `RUN_TEST` cases across 24 suites (25 test files under `tests/`; `test_platform.c` is a stub with no cases), built on [Unity](https://github.com/ThrowTheSwitch/Unity) v2.6.0 (fetched automatically via CMake `FetchContent`). Measured directly (`grep -c RUN_TEST tests/*.c`, 2026-12-24); see `CLAUDE.md`'s Directory Structure section for the full per-suite breakdown.
+The framework includes 300 `RUN_TEST` cases across 25 suites (26 test files under `tests/`; `test_platform.c` is a stub with no cases), built on [Unity](https://github.com/ThrowTheSwitch/Unity) v2.6.0 (fetched automatically via CMake `FetchContent`). Measured directly (`grep -c RUN_TEST tests/*.c`, 2026-12-24); see `CLAUDE.md`'s Directory Structure section for the full per-suite breakdown.
 
 Build and run:
 
@@ -396,7 +418,7 @@ MIT License. See [LICENSE](LICENSE).
 
 | Version | Date | Description |
 |---------|------|-------------|
-| **v4.2.0** | 2026-08-23 | Hardening release (W1-W4): `SM_ABI_FINGERPRINT` closes the remaining build-consistency holes across separately-compiled units, a runtime ISR-interleaving test harness validates critical-section seams (W2a), DIS write-atomicity (G16) proven against a known-bad revision via Graphify (W2b), and the MINOR error tier gains accessors while no longer claiming an auto-recovery it doesn't perform (W3); `SM_FEATURE_HSM` is renamed `SM_FEATURE_PARENT_FALLBACK` (and `SM_HSM_MAX_DEPTH` -> `SM_PARENT_MAX_DEPTH`) because it only ever did parent handler lookup, now compiled and tested, old names deprecated until v4.3 (W4). |
+| **v4.2.0** | 2026-08-23 | Hardening release (W1-W5): `SM_ABI_FINGERPRINT` closes the remaining build-consistency holes across separately-compiled units, a runtime ISR-interleaving test harness validates critical-section seams (W2a), DIS write-atomicity (G16) proven against a known-bad revision via Graphify (W2b), and the MINOR error tier gains accessors while no longer claiming an auto-recovery it doesn't perform (W3); `SM_FEATURE_HSM` is renamed `SM_FEATURE_PARENT_FALLBACK` (and `SM_HSM_MAX_DEPTH` -> `SM_PARENT_MAX_DEPTH`) because it only ever did parent handler lookup, now compiled and tested, old names deprecated until v4.3 (W4); `SM_FEATURE_WATCHDOG`, `SM_GetNextDeadline` and a tickless-idle example, `SM_Platform_SimTick` only under `SM_PLATFORM_SIM`, `IsTimeout` documented as an application utility, `app_main.c` removed (W5). |
 | v4.1.0 | 2026-08-22 | Build-consistency release: `SM_EVT_TIMEOUT` is a fixed reserved id (0xFFFF) instead of `SM_EVENT_COUNT`, FSM dimensions set once per build and propagated to every target, `SM_Init` rejects a mismatched build, DIS field/shadow pairs written atomically, `SM_Reset` disarms the timer schedule, `SM_TimeEvt_Init` no longer truncates the timer list, `SM_DeferEvent` validates event ids. See MIGRATION.md |
 | **v4.0.0** | 2026-08-03 | Semantic correction release: strict-FIFO event delivery for all sources, atomic exit→action→entry transitions, bounded multi-event drain per SM_Process, millisecond deadline-based drift-free time events with enforced capacity, public SM_EVT_TIMEOUT, exact SM_EventQueueIsFull, true front-insert recall that preserves the event on a full queue. See MIGRATION.md |
 | v3.0.0 | 2026-04-18 | Complete rewrite: handle-based multi-instance, state-agnostic, QP/C patterns (frontEvt, DIS, time events, deferred events), 3-tier error handler, per-module debug tags, weak-symbol HAL with watchdog/sleep/NVS/capabilities, 118 unit tests |

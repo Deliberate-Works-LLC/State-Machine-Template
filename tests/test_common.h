@@ -54,6 +54,12 @@ void test_assert_expect(void);
 /** Clear assert-capture state. Called in setUp(). */
 void test_assert_clear(void);
 
+/** Number of SM_Platform_WatchdogKick calls (test platform); cleared by the test. */
+extern volatile uint32_t test_watchdog_kicks;
+
+/** Set the simulation clock to an arbitrary value (wrap tests). */
+void test_sim_time_set(uint32_t ms);
+
 /** Reset simulation time counter to 0. */
 void test_sim_time_reset(void);
 

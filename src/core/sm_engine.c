@@ -42,7 +42,7 @@
  * Assertion ID ranges (sm_engine):
  *   100-199  SM_Init (105/106: application vs library build dimensions,
  *            107: full ABI fingerprint -- layout + semantics macros)
- *   200-299  SM_Process
+ *   200-299  SM_Process, SM_GetNextDeadline (240)
  *   300-399  Time events (302 re-init of an armed timer, 340 disarm-all)
  *   400-499  Deferred events
  *   500-599  Event posting / queue ops
@@ -57,6 +57,11 @@
 SM_DEFINE_MODULE("sm_engine");
 
 #if SM_FEATURE_TIME_EVENTS
+/** Deadline reached iff (now - deadline) mod 2^32 is in [0, 2^31).
+ *  Shared by SM_GetNextDeadline and SM_TimeEvt_Tick_. */
+#define SM_TIMEEVT_DUE(now_, deadline_) \
+    ((uint32_t)((now_) - (deadline_)) < 0x80000000UL)
+
 /* Defined with the time-event implementation further down; SM_Reset (above
  * it in this file) needs it to clear the schedule. */
 static void sm_timeevt_disarm_all(SM_Handle_t sm);
@@ -611,6 +616,90 @@ void SM_Process(SM_Handle_t sm)
 
         sm_execute_transition(sm, trans, &evt);
     }
+
+#if SM_FEATURE_WATCHDOG
+    /* Reached only by a pass that ran to completion on an initialised,
+     * unlocked machine: every early return above skips this on purpose. */
+    SM_Platform_WatchdogKick();
+#endif
+}
+
+bool SM_GetNextDeadline(SM_Handle_t sm, uint32_t *out_ms)
+{
+    if (sm == NULL || out_ms == NULL || !sm->initialized) {
+        return false;
+    }
+    /* A locked machine does nothing until hardware reset: nothing is due. */
+    if (sm->error.critical_lock) {
+        return false;
+    }
+
+    const SM_StateDesc_t *desc = sm_get_state_desc(sm, sm->current_state);
+    if (desc == NULL) {
+        return false;
+    }
+
+    const uint32_t now = SM_Platform_GetTimeMs();
+    const uint32_t elapsed = now - sm->state_entry_time;
+    uint32_t wait = UINT32_MAX;   /* ms from now until the soonest wake-up */
+    bool have = false;
+
+    /* Initial entry still pending, or the state polls every cycle: the
+     * machine has work "now" and cannot be slept past. */
+    if (sm->state_entered || desc->on_execute != NULL) {
+        wait = 0U;
+        have = true;
+    }
+
+    /* State timeout armed and not yet posted */
+    if (desc->timeout_ms > 0U && !sm->timeout_fired) {
+        uint32_t left = (elapsed >= desc->timeout_ms)
+                      ? 0U : (desc->timeout_ms - elapsed);
+        if (left < wait) {
+            wait = left;
+        }
+        have = true;
+    }
+
+    SM_Platform_EnterCritical();
+    {
+        /* Pending events run now -- unless min_dwell still holds them */
+        if (sm->event_queue.front_valid || sm->event_queue.count > 0U) {
+            uint32_t left = 0U;
+            if (desc->min_dwell_ms > 0U && elapsed < desc->min_dwell_ms) {
+                left = desc->min_dwell_ms - elapsed;
+            }
+            if (left < wait) {
+                wait = left;
+            }
+            have = true;
+        }
+
+#if SM_FEATURE_TIME_EVENTS
+        const SM_TimeEvt_t *te = sm->time_evt_head;
+        uint16_t walk = 0U;
+        while (te != NULL && walk < SM_FEATURE_MAX_TIME_EVENTS) {
+            SM_INVARIANT(240, walk < SM_FEATURE_MAX_TIME_EVENTS);
+            if (te->armed) {
+                uint32_t left = SM_TIMEEVT_DUE(now, te->deadline)
+                              ? 0U : (te->deadline - now);
+                if (left < wait) {
+                    wait = left;
+                }
+                have = true;
+            }
+            te = te->next;
+            walk++;
+        }
+#endif
+    }
+    SM_Platform_ExitCritical();
+
+    if (!have) {
+        return false;
+    }
+    *out_ms = now + wait;
+    return true;
 }
 
 void SM_Reset(SM_Handle_t sm)
@@ -897,10 +986,6 @@ void SM_ResetStats(SM_Handle_t sm)
  * ===========================================================================*/
 
 #if SM_FEATURE_TIME_EVENTS
-
-/** Deadline reached iff (now - deadline) mod 2^32 is in [0, 2^31). */
-#define SM_TIMEEVT_DUE(now_, deadline_) \
-    ((uint32_t)((now_) - (deadline_)) < 0x80000000UL)
 
 /**
  * @brief Disarm and unlink every time event scheduled on this instance

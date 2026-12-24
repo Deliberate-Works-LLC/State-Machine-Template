@@ -105,17 +105,6 @@ uint32_t SM_Platform_GetTimeMs(void)
 }
 
 /**
- * @brief Simulation tick -- no-op on real hardware
- *
- * SysTick drives time on STM32. This function exists only to satisfy the
- * HAL interface. On real hardware it does nothing.
- */
-void SM_Platform_SimTick(void)
-{
-    /* No-op: real hardware uses SysTick, not manual tick advancement */
-}
-
-/**
  * @brief Check if timeout has elapsed with 32-bit wraparound safety
  *
  * Uses unsigned subtraction which handles the 32-bit counter wraparound

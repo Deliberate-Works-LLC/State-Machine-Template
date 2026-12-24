@@ -103,7 +103,10 @@ uint32_t SM_Platform_GetTimeMs(void);
  * @param timeout_ms Timeout duration in milliseconds
  * @return true if timeout has occurred
  *
- * @note Now weak -- user can override for platforms with hardware timers.
+ * Application utility. The engine does not call this; overriding it does not
+ * change engine timing. The engine compares deadlines with its own inline
+ * wrap-safe arithmetic (one HAL call fewer per SM_Process). Weak, so an
+ * application may override it for its own timeouts.
  */
 bool SM_Platform_IsTimeout(uint32_t start, uint32_t timeout_ms);
 
@@ -143,21 +146,6 @@ void SM_Platform_ExitCritical(void);
 uint32_t SM_Platform_GetCriticalNesting(void);
 
 /* =============================================================================
- * SIMULATION HELPERS
- * ===========================================================================*/
-
-/**
- * @brief Advance the simulation tick counter by one millisecond
- *
- * Only meaningful when using the default weak SM_Platform_GetTimeMs().
- * Call this from unit-test harnesses or simulation loops to advance time
- * deterministically.  Has no effect on platforms that override GetTimeMs.
- *
- * @note Real platform overrides of GetTimeMs ignore this counter entirely.
- */
-void SM_Platform_SimTick(void);
-
-/* =============================================================================
  * OUTPUT (generalized debug/communication output)
  * ===========================================================================*/
 
@@ -185,7 +173,9 @@ uint32_t SM_Platform_OutputSend(const uint8_t *data, uint32_t len);
 /**
  * @brief Kick (feed) the watchdog timer
  *
- * Call periodically to prevent watchdog reset.
+ * Call periodically to prevent watchdog reset. With SM_FEATURE_WATCHDOG == 1
+ * SM_Process calls this once per completed pass (see sm_config.h); otherwise
+ * the application calls it.
  */
 void SM_Platform_WatchdogKick(void);
 
@@ -249,6 +239,9 @@ void SM_Platform_ExitSleep(void);
  * @param data Pointer to data to write
  * @param len  Length in bytes
  * @return true if write succeeded
+ *
+ * Application-facing: the engine never calls this. The weak default reports
+ * failure (no storage); override it to give your application persistence.
  */
 bool SM_Platform_NVS_Write(uint16_t key, const void *data, uint16_t len);
 
@@ -259,6 +252,9 @@ bool SM_Platform_NVS_Write(uint16_t key, const void *data, uint16_t len);
  * @param data Pointer to buffer for read data
  * @param len  Length in bytes
  * @return true if read succeeded
+ *
+ * Application-facing: the engine never calls this. The weak default reports
+ * failure (no storage).
  */
 bool SM_Platform_NVS_Read(uint16_t key, void *data, uint16_t len);
 
@@ -282,6 +278,9 @@ typedef enum {
  * @brief Get the reason for the last system reset
  *
  * @return Reset reason code
+ *
+ * Application-facing: the engine never calls this. The weak default returns
+ * SM_RESET_POR; read the reset-cause register in your override.
  */
 SM_ResetReason_t SM_Platform_GetResetReason(void);
 
@@ -342,8 +341,33 @@ typedef enum {
  *       (watchdog, NVS, sleep) and true for output (always available via
  *       stdout fallback).  Real platform implementations override this to
  *       report their actual capabilities.
+ *
+ * Application-facing: the engine never calls this; it lets application code
+ * ask whether the watchdog, NVS, sleep or output calls are real on this port.
  */
 bool SM_Platform_HasCapability(SM_PlatformCap_t cap);
+
+/* =============================================================================
+ * SIMULATION HELPERS (only when SM_PLATFORM_SIM)
+ *
+ * Declared only for simulation builds: a production header should not offer a
+ * way to move the clock. Hosted simulation and test builds get
+ * SM_PLATFORM_SIM from auto-detection (non-ARM, non-POSIX hosts) or from the
+ * build system (-DSM_PLATFORM_SIM=1; CMake does this for SM_PLATFORM=SIMULATION).
+ * ===========================================================================*/
+
+#if defined(SM_PLATFORM_SIM) && SM_PLATFORM_SIM
+/**
+ * @brief Advance the simulation tick counter by one millisecond
+ *
+ * Only meaningful when using the default weak SM_Platform_GetTimeMs().
+ * Call this from unit-test harnesses or simulation loops to advance time
+ * deterministically.  Has no effect on platforms that override GetTimeMs.
+ *
+ * @note Real platform overrides of GetTimeMs ignore this counter entirely.
+ */
+void SM_Platform_SimTick(void);
+#endif
 
 /* =============================================================================
  * ASSERTIONS

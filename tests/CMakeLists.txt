@@ -27,6 +27,8 @@ target_include_directories(unity_lib PUBLIC ${unity_SOURCE_DIR}/src)
 # =============================================================================
 
 set(SM_TEST_DEFS_COMMON
+    SM_PLATFORM_SIM=1
+    SM_FEATURE_WATCHDOG=1U
     SM_STATE_COUNT=4U
     SM_EVENT_COUNT=8U
     SM_EVENT_QUEUE_SIZE=8U
@@ -126,6 +128,12 @@ add_sm_test(test_integration  test_integration.c)
 
 add_sm_test(test_abi_guard  test_abi_guard.c)
 add_sm_test(test_isr_interleave test_isr_interleave.c)
+
+# v4.2 W5: SM_GetNextDeadline and the opt-in watchdog kick
+add_sm_test(test_next_deadline test_next_deadline.c)
+if(TARGET tickless_idle_example)
+    add_test(NAME tickless_idle_example COMMAND tickless_idle_example)
+endif()
 
 # -----------------------------------------------------------------------------
 # PARENT FALLBACK (v4.2, W4 / D19): the only configuration with the feature on.

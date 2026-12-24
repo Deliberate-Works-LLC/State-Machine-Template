@@ -22,8 +22,7 @@ state-machine-template/
 │   │   └── sm_debug.c      # Debug system with tag filtering, periodic interval
 │   ├── platform/
 │   │   └── sm_platform_weak.c  # Weak HAL defaults (nested critsec, SimTick, capabilities)
-│   └── app/
-│       └── app_main.c      # Minimal app glue
+│   └── (app/app_main.c removed in v4.2 W5 -- nothing used it)
 ├── examples/
 │   ├── basic_example.c           # 3-state FSM (INIT→RUNNING→STOPPED)
 │   ├── simulation_example.c      # Real timing + error reporting
@@ -31,6 +30,7 @@ state-machine-template/
 │   ├── sensor_pipeline_example.c # Guard conditions (data quality gate)
 │   ├── error_recovery_example.c  # 3-tier error handling demo
 │   ├── multi_fsm_example.c       # Two independent state machine instances
+│   ├── tickless_idle_example.c   # SM_GetNextDeadline vs polling (W5); exits non-zero on divergence
 │   └── platform/
 │       └── stm32_platform_stub.c # Reference STM32 HAL implementation
 ├── config/
@@ -75,7 +75,8 @@ state-machine-template/
 │   ├── test_isr_interleave.c   # 12 tests: injected ISR at critical-section seams (W2a)
 │   ├── test_parent_fallback.c  # 8 tests: parent-chain lookup, depth bound, documented no-entry/exit limit (W4)
 │   ├── test_parent_alias.c     # 3 tests: deprecated SM_FEATURE_HSM / SM_HSM_MAX_DEPTH names (W4)
-│                               # (283 RUN_TEST cases across 24 suites; 28 ctest targets)
+│   ├── test_next_deadline.c    # 17 tests: SM_GetNextDeadline sources, wrap, sleep-as-told; watchdog kick contract (W5)
+│                               # (300 RUN_TEST cases across 25 suites; 30 ctest targets incl. the tickless example)
 ├── CMakeLists.txt          # Build system (cmake 3.15+, C99)
 ├── Quick-Guide.md          # v4.1 quick reference
 ├── MIGRATION.md            # v2→v3 migration guide
@@ -97,6 +98,7 @@ cmake .. -DBUILD_TESTS=ON -DBUILD_EXAMPLES=ON -DCMAKE_BUILD_TYPE=Debug && cmake 
 ./examples/sensor_pipeline_example
 ./examples/error_recovery_example
 ./examples/multi_fsm_example
+./examples/tickless_idle_example
 
 # Use as library in another project
 add_subdirectory(path/to/state-machine-template)
@@ -148,7 +150,7 @@ See `docs_dev/task_plan.md` for full rationale. Key: D6 frontEvt, D7 DIS, D8 bou
 Directive brief: `docs_dev/state-machine-template_execution-brief_v1.0.md`
 (decisions D18–D24, work order W1–W8). Its **§0a EXECUTION STATUS** block records
 what has run. **W1, W2a, W2b, W3 are DONE** (commits `77a1a11`, `609b93f`,
-`ffdc2f7`, `d437af0`); **W4 DONE 2026-12-24** (commit recorded in the brief's §0a). Framework is at **4.2.0**. One commit per item; do not
+`ffdc2f7`, `d437af0`); **W4, W5 DONE 2026-12-24** (see the brief's §0a and `git log`). Framework is at **4.2.0**. One commit per item; do not
 batch. §5's verification protocol is mandatory.
 
 - [x] **W4 — parent-fallback rename (D19). DONE 2026-12-24.** `SM_FEATURE_HSM` →
@@ -160,7 +162,7 @@ batch. §5's verification protocol is mandatory.
       `sm_find_transition_hsm` reference at `sm_config.h:259`. **⚠ The brief's
       §4 list is now one site short:** `SM_ABI_FINGERPRINT` in `sm_types.h`
       references `SM_FEATURE_HSM` and must be renamed with it.
-- [ ] **W5 — HAL disposition (D20).** `SM_FEATURE_WATCHDOG` +
+- [x] **W5 — HAL disposition (D20). DONE 2026-12-24.** `SM_FEATURE_WATCHDOG` +
       `SM_GetNextDeadline` (planned) + a tickless-idle example; document the four
       application-facing calls; demote `IsTimeout`; `SimTick` behind
       `SM_PLATFORM_SIM`; delete `src/app/app_main.c`. Record in CLAUDE.md why
@@ -313,6 +315,50 @@ parent walk fails 4 of 8; widening the loop bound to `<=` trips invariant 220
 and aborts the run at the depth case. Not tested: the `#error` on conflicting
 spellings and the warning text itself -- checked by hand with `gcc -fsyntax-only`
 (conflict -> 1 error, agreeing values -> 0, deprecated name -> warning).
+
+**W5 (D20) -- DONE 2026-12-24.**
+(a) `SM_FEATURE_WATCHDOG` (default 0): `SM_Process` kicks once, at the END of a
+pass that completed on an initialised, unlocked machine. Every early return
+(NULL, uninitialised, CRITICAL lock, bad state descriptor) skips it, so a
+locked or wedged machine stops feeding the watchdog and the hardware resets --
+which is also the only automatic way out of the CRITICAL lock (see W9). Not
+folded into `SM_ABI_FINGERPRINT`: it changes only what the library does, never
+a layout the application shares. `SM_GetNextDeadline(sm, &ms)` returns an
+absolute `GetTimeMs` time, `false` when nothing is due or the machine is locked;
+sources are pending entry, any `on_execute` (answers "now": a polling state
+cannot idle), queued event (held to `min_dwell_ms`), state timeout, armed time
+events. Deferred events are not a source. It does not sleep; the idle pattern
+(query + `EnterSleep` inside one critical section, so an ISR post cannot slip
+between them) is in `sm_engine.h`, the README, and `examples/tickless_idle_example.c`,
+which runs one machine as a 1 ms polling loop and as a tickless loop and exits
+non-zero if they end differently (1001 vs 11 `SM_Process` calls over 1000 ms).
+(b) `NVS_Read/Write`, `GetResetReason`, `HasCapability` documented as
+application-facing; they already had test callers. (c) `IsTimeout` demoted in the
+header and README: the engine does not call it and overriding it does not change
+engine timing; engine arithmetic is unchanged. (d) `SM_Platform_SimTick` is
+declared and (weakly) defined only under `SM_PLATFORM_SIM`. Auto-detection sets
+that only on non-ARM non-POSIX hosts, so CMake now sets it explicitly for
+`SM_PLATFORM=SIMULATION` and the test defs carry it; a Linux host build that
+uses SimTick must pass `-DSM_PLATFORM_SIM=1`. (e) `src/app/app_main.c` removed
+with `git rm` after confirming nothing built from it: its only references were
+the CMake source list and `App_Main_GetVersion` itself. c-bone carries its own
+vendored copy of the framework (with its own `app_main.c` and a `SimTick` in its
+host HAL); that copy is untouched and will need `SM_PLATFORM_SIM` when it
+re-syncs.
+Surviving G7 WARNs (8 -> 6 by the end of W5; 7 at the end of W4, minus
+`App_Main_GetVersion`), kept on purpose, no stub tests added to silence them:
+`SM_Platform_EnterSleep`, `ExitSleep` -- the engine never calls them (D20a:
+sleeping is the scheduler's decision) and the weak default is a no-op;
+`WatchdogStart`, `WatchdogStop` -- application-owned, the engine only kicks;
+`WatchdogKick` -- the engine now calls it and `test_next_deadline` counts the
+calls through the test platform's override, but no test source calls it by name,
+which is all G7 looks for; `OutputSend` -- reached only through `sm_debug.c`,
+and the test platform overrides it as a no-op by design.
+Detector proof: against pre-W5 HEAD the new tests cannot link (the API does not
+exist), which proves dependency only. Mutations of the engine: dropping the
+time-event candidate fails 4 of 17, dropping the state-timeout candidate fails
+1, a non-wrap-safe deadline comparison fails 1, and moving the kick above the
+lock check fails 3. Examples byte-identical; the new example is additive.
 
 Detector proof: new API cannot fail against pre-W3 HEAD except by link error,
 which proves dependency, not detection — so the accessors were **mutated**

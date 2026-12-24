@@ -47,11 +47,14 @@ SM_WEAK uint32_t SM_Platform_GetTimeMs(void)
     return sim_time_ms;
 }
 
+#if defined(SM_PLATFORM_SIM) && SM_PLATFORM_SIM
 SM_WEAK void SM_Platform_SimTick(void)
 {
     sim_time_ms++;
 }
+#endif
 
+/* Application utility: the engine does not call this (see sm_platform.h). */
 SM_WEAK bool SM_Platform_IsTimeout(uint32_t start, uint32_t timeout_ms)
 {
     uint32_t now = SM_Platform_GetTimeMs();

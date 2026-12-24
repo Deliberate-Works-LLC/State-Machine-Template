@@ -59,6 +59,11 @@ void SM_Platform_SimTick(void)
     sim_time_ms++;
 }
 
+void test_sim_time_set(uint32_t ms)
+{
+    sim_time_ms = ms;
+}
+
 void test_sim_time_reset(void)
 {
     sim_time_ms = 0U;
@@ -183,7 +188,8 @@ uint32_t SM_Platform_OutputSend(const uint8_t *data, uint32_t len)
  * WATCHDOG (no-op stubs)
  * ===========================================================================*/
 
-void SM_Platform_WatchdogKick(void) { }
+volatile uint32_t test_watchdog_kicks = 0U;
+void SM_Platform_WatchdogKick(void) { test_watchdog_kicks++; }
 void SM_Platform_WatchdogStart(uint32_t timeout_ms) { (void)timeout_ms; }
 void SM_Platform_WatchdogStop(void) { }
 

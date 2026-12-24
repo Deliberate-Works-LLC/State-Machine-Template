@@ -100,12 +100,18 @@ target_include_directories(sm_platform_defaults PUBLIC
 
 target_compile_definitions(sm_platform_defaults PUBLIC ${SM_DIMENSION_DEFS})
 
+# SM_Platform_SimTick is declared and defined only when SM_PLATFORM_SIM is set.
+# Header auto-detection sets it on non-ARM, non-POSIX hosts only, so say so
+# explicitly for the simulation platform (Linux CI would otherwise lose it).
+if(SM_PLATFORM STREQUAL "SIMULATION")
+    target_compile_definitions(sm_platform_defaults PUBLIC SM_PLATFORM_SIM=1)
+endif()
+
 # Core framework (without platform layer)
 add_library(sm_framework STATIC
     src/core/sm_engine.c
     src/core/sm_error.c
     src/core/sm_debug.c
-    src/app/app_main.c
 )
 
 target_include_directories(sm_framework PUBLIC

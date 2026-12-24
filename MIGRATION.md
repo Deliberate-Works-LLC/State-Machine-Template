@@ -89,6 +89,23 @@ reproduction, wired into `ctest` so it cannot regress silently.
   `#error`. Replace `-DSM_FEATURE_HSM=1U` with `-DSM_FEATURE_PARENT_FALLBACK=1U`.
   `smgen` still rejects a `parent` key.
 
+- **New: `SM_GetNextDeadline(sm, &ms)`** -- when `SM_Process` next has work,
+  for tickless idle. The framework still never sleeps by itself. See
+  `examples/tickless_idle_example.c`.
+- **New: `SM_FEATURE_WATCHDOG`** (default 0) -- `SM_Process` kicks the watchdog
+  once per completed pass. Off by default so existing builds behave as before.
+- **`SM_Platform_SimTick` is declared only when `SM_PLATFORM_SIM` is set.**
+  Header auto-detection sets it on non-ARM, non-POSIX hosts (e.g. Windows).
+  On Linux/macOS host builds and tests, add `-DSM_PLATFORM_SIM=1` (the CMake
+  `SM_PLATFORM=SIMULATION` default does). A real-hardware port that carried a
+  `SimTick` stub can drop it.
+- **`SM_Platform_IsTimeout` is documented as an application utility.** The
+  engine never called it and still does not; overriding it changes nothing in
+  engine timing.
+- **`src/app/app_main.c` (`App_Main_GetVersion`) is removed.** Nothing in the
+  framework used it; use `SM_FRAMEWORK_VERSION_STRING`. Projects that list the
+  file in their own build must drop it.
+
 ## Not changed
 
 - No engine semantics change. All six examples produce byte-identical output to

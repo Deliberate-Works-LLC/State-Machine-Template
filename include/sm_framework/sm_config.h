@@ -178,6 +178,26 @@
 #endif
 
 /**
+ * @brief Kick the platform watchdog from SM_Process (v4.2, opt-in)
+ *
+ * When 1: SM_Process calls SM_Platform_WatchdogKick() once per call, at the
+ * END of a pass that ran to completion on an initialised, unlocked machine.
+ * A call that returns early -- NULL or uninitialised handle, critical lock
+ * set, invalid state descriptor -- does NOT kick, and neither does a call that
+ * never returns because a callback hung. So a locked or wedged machine stops
+ * feeding the watchdog and the hardware resets.
+ *
+ * The framework does not start or stop the watchdog: the application owns
+ * SM_Platform_WatchdogStart / Stop and its timeout. With several machines,
+ * each SM_Process call kicks; the application decides whether that is the
+ * liveness criterion it wants. Default 0 because turning it on changes
+ * behaviour for every existing consumer.
+ */
+#ifndef SM_FEATURE_WATCHDOG
+#define SM_FEATURE_WATCHDOG          (0U)
+#endif
+
+/**
  * @brief Enable parent-state handler fallback
  *
  * When 0 (default): flat FSM, no parent field in state descriptors.

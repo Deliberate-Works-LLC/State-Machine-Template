@@ -47,6 +47,17 @@ target_link_libraries(sensor_pipeline_example PRIVATE
     sm_framework
 )
 
+# Tickless idle: SM_GetNextDeadline vs. a 1 ms polling loop. The example
+# returns non-zero if the two runs end in different states; tests/CMakeLists.txt
+# registers it with ctest (enable_testing() runs after this directory is read).
+add_executable(tickless_idle_example
+    tickless_idle_example.c
+)
+
+target_link_libraries(tickless_idle_example PRIVATE
+    sm_framework
+)
+
 # Error recovery: 3-tier error handling
 add_executable(error_recovery_example
     error_recovery_example.c

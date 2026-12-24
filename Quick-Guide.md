@@ -339,6 +339,7 @@ SM_Debug_HexDump(buffer, 32);
 | `SM_FEATURE_MAX_TIME_EVENTS` | 16 | Hard bound on time event list walk |
 | `SM_FEATURE_DEFER` | 0 | Deferred event queue |
 | `SM_FEATURE_PARENT_FALLBACK` | 0 | Parent-state handler lookup (not UML HSM; intermediate entry/exit actions do not run) |
+| `SM_FEATURE_WATCHDOG` | 0 | `SM_Process` kicks the watchdog once per completed pass |
 | `SM_FEATURE_RUNTIME_TRANSITIONS` | 0 | Runtime transition table modification |
 | `SM_FEATURE_STATISTICS` | 0 | Transition/event/timeout counters |
 
@@ -367,6 +368,12 @@ Default implementations (in `sm_platform_weak.c`) provide simulation/desktop beh
 | `SM_Platform_EnterCritical(void)` | Disable interrupts (must support nesting) |
 | `SM_Platform_ExitCritical(void)` | Re-enable interrupts |
 
+### Idle
+
+| Function | Purpose |
+|----------|---------|
+| `SM_GetNextDeadline(sm, &ms)` | Absolute time `SM_Process` next has work; `false` = nothing due, sleep until an interrupt. Mask interrupts around query + sleep (README, Tickless idle) |
+
 ### Debug output
 
 | Function | Purpose |
@@ -378,9 +385,9 @@ Default implementations (in `sm_platform_weak.c`) provide simulation/desktop beh
 
 | Function | Purpose |
 |----------|---------|
-| `SM_Platform_IsTimeout(uint32_t start, uint32_t timeout_ms)` | Timeout check with 32-bit wrap handling |
+| `SM_Platform_IsTimeout(uint32_t start, uint32_t timeout_ms)` | Application utility (engine does not call it) |
 | `SM_Platform_GetCriticalNesting(void)` | Query critical section nesting depth |
-| `SM_Platform_WatchdogKick/Start/Stop(...)` | Watchdog timer control |
+| `SM_Platform_WatchdogKick/Start/Stop(...)` | Watchdog timer control (engine kicks only with `SM_FEATURE_WATCHDOG`) |
 | `SM_Platform_EnterSleep/ExitSleep(...)` | Low-power sleep modes |
 | `SM_Platform_NVS_Write/Read(...)` | Non-volatile storage |
 | `SM_Platform_GetResetReason(void)` | Last reset reason (POR, watchdog, etc.) |

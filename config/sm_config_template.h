@@ -120,6 +120,7 @@
  * ===========================================================================*/
 
 /* #define SM_FEATURE_PARENT_FALLBACK       (0U) */  /* Parent-state handler fallback (not UML HSM; was SM_FEATURE_HSM) */
+/* #define SM_FEATURE_WATCHDOG              (0U) */  /* SM_Process kicks the watchdog (opt-in) */
 /* #define SM_FEATURE_RUNTIME_TRANSITIONS   (0U) */  /* Runtime transition API */
 /* #define SM_FEATURE_STATISTICS            (0U) */  /* Statistics collection */
 /* #define SM_FEATURE_DEBUG                 (1U) */  /* Debug output */

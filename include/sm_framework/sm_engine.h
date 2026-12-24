@@ -101,6 +101,51 @@ bool SM_Init_(SM_Handle_t sm, const SM_Config_t *config,
 void SM_Process(SM_Handle_t sm);
 
 /**
+ * @brief When must SM_Process next run? (v4.2, for tickless idle)
+ *
+ * Reports the soonest moment the machine has work, as an absolute
+ * SM_Platform_GetTimeMs() timestamp. Candidates: initial entry still pending,
+ * an on_execute callback in the current state (polled every cycle, so the
+ * answer is "now"), a queued event (held back by min_dwell_ms if it applies),
+ * the current state's timeout, and every armed time event.
+ *
+ * @param sm     Handle to the state machine instance
+ * @param out_ms Receives the wake-up time. A value already in the past or equal
+ *               to the current time means "run SM_Process now". Compare with
+ *               wrap-safe arithmetic, as for any SM_Platform_GetTimeMs() value.
+ * @return true if a wake-up is scheduled; false if nothing is due (queue empty,
+ *         no timer armed, no timeout pending) or the machine is locked, not
+ *         initialised, or a handle is NULL. On false, *out_ms is not written
+ *         and the machine can sleep until an interrupt posts an event.
+ *
+ * The framework never sleeps by itself: sleeping is the scheduler's decision.
+ * It ignores deferred events (they only move on a recall from a callback).
+ *
+ * Idle pattern, safe against an event posted between the query and the sleep:
+ * @code
+ *   SM_Process(sm);
+ *   SM_Platform_EnterCritical();                    // mask interrupts
+ *   uint32_t wake;
+ *   bool timed = SM_GetNextDeadline(sm, &wake);
+ *   bool due   = timed && ((uint32_t)(SM_Platform_GetTimeMs() - wake)
+ *                          < 0x80000000UL);         // wrap-safe "wake <= now"
+ *   if (!due) {
+ *       // if (timed) arm your wake-up timer for `wake`; then sleep.
+ *       // On Cortex-M a pending interrupt ends WFI even while masked.
+ *       SM_Platform_EnterSleep(SM_SLEEP_LIGHT);
+ *   }
+ *   SM_Platform_ExitCritical();                     // a pending ISR runs here
+ * @endcode
+ * See examples/tickless_idle_example.c for a complete loop.
+ *
+ * @warning Do not call from ISR context.
+ * @note The answer is a snapshot: an ISR can post an event right after it
+ *       returns. Mask interrupts around query + sleep, or accept that the
+ *       sleep may last until the reported deadline.
+ */
+bool SM_GetNextDeadline(SM_Handle_t sm, uint32_t *out_ms);
+
+/**
  * @brief Reset the state machine to its initial state
  *
  * Flushes the event queue, clears errors (except critical lock),
