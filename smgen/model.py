@@ -177,7 +177,7 @@ def _parse_state(name: str, table: object, events: list[str],
     assert isinstance(table, dict)
     _check_keys(table, _STATE_KEYS, path)
     _require("parent" not in table, f"{path}.parent",
-             "hierarchical states are reserved for a future schema "
+             "hierarchical states (and the v4.2 parent-fallback `parent` field) are reserved for a future schema "
              "version -- the engine's HSM semantics are not yet "
              "generator-supported (see phase_b_model_plan.md Non-Goals)")
 

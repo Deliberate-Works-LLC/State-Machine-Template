@@ -26,7 +26,7 @@ target_include_directories(unity_lib PUBLIC ${unity_SOURCE_DIR}/src)
 # duplicate-symbol issues on Windows (SM_WEAK is empty on PE/COFF).
 # =============================================================================
 
-set(SM_TEST_DEFS
+set(SM_TEST_DEFS_COMMON
     SM_STATE_COUNT=4U
     SM_EVENT_COUNT=8U
     SM_EVENT_QUEUE_SIZE=8U
@@ -35,7 +35,6 @@ set(SM_TEST_DEFS
     SM_ERROR_MAX_RECOVERY=3U
     SM_STATE_HISTORY_DEPTH=4U
     SM_MAX_TRANSITIONS=32U
-    SM_FEATURE_HSM=0U
     SM_FEATURE_RUNTIME_TRANSITIONS=1U
     SM_FEATURE_STATISTICS=1U
     SM_FEATURE_DEBUG=1U
@@ -46,6 +45,17 @@ set(SM_TEST_DEFS
     SM_DEBUG_LEVEL=4U
     SM_DEBUG_BUFFER_SIZE=256U
     SM_DEBUG_MSG_MAX_LEN=128U
+)
+
+# The main test library is flat (no parent field). The one parent-fallback
+# configuration is a second library below. graphify's G10 reads the last
+# `SM_FEATURE_PARENT_FALLBACK=` line in this file, so the =1U line stays last.
+set(SM_TEST_DEFS ${SM_TEST_DEFS_COMMON}
+    SM_FEATURE_PARENT_FALLBACK=0U
+)
+set(SM_TEST_DEFS_PF ${SM_TEST_DEFS_COMMON}
+    SM_PARENT_MAX_DEPTH=3U
+    SM_FEATURE_PARENT_FALLBACK=1U
 )
 
 add_library(sm_framework_test STATIC
@@ -61,6 +71,21 @@ target_include_directories(sm_framework_test PUBLIC
 )
 
 target_compile_definitions(sm_framework_test PUBLIC ${SM_TEST_DEFS})
+
+# Same sources, parent fallback compiled in (v4.2, W4 / D19). Adding a `parent`
+# field changes SM_StateDesc_t, so this cannot share a library with the flat
+# tests: their initialisers would silently get parent = 0.
+add_library(sm_framework_test_pf STATIC
+    ${CMAKE_SOURCE_DIR}/src/core/sm_engine.c
+    ${CMAKE_SOURCE_DIR}/src/core/sm_error.c
+    ${CMAKE_SOURCE_DIR}/src/core/sm_debug.c
+    test_platform.c
+)
+target_include_directories(sm_framework_test_pf PUBLIC
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_compile_definitions(sm_framework_test_pf PUBLIC ${SM_TEST_DEFS_PF})
 
 # =============================================================================
 # TEST HELPER FUNCTION
@@ -101,6 +126,26 @@ add_sm_test(test_integration  test_integration.c)
 
 add_sm_test(test_abi_guard  test_abi_guard.c)
 add_sm_test(test_isr_interleave test_isr_interleave.c)
+
+# -----------------------------------------------------------------------------
+# PARENT FALLBACK (v4.2, W4 / D19): the only configuration with the feature on.
+# test_parent_alias proves the deprecated v4.1 names still select it. It takes
+# the header only (no library), so the new names are NOT on its command line.
+# SM_NO_DEPRECATION_WARNINGS keeps the build warning-free; the warning itself is
+# checked by hand in the W4 commit notes.
+# -----------------------------------------------------------------------------
+add_executable(test_parent_fallback test_parent_fallback.c)
+target_link_libraries(test_parent_fallback PRIVATE sm_framework_test_pf unity_lib)
+add_test(NAME test_parent_fallback COMMAND test_parent_fallback)
+
+add_executable(test_parent_alias test_parent_alias.c)
+target_include_directories(test_parent_alias PRIVATE
+    ${CMAKE_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(test_parent_alias PRIVATE
+    ${SM_TEST_DEFS_COMMON} SM_FEATURE_HSM=1U SM_HSM_MAX_DEPTH=3U
+    SM_NO_DEPRECATION_WARNINGS)
+target_link_libraries(test_parent_alias PRIVATE unity_lib)
+add_test(NAME test_parent_alias COMMAND test_parent_alias)
 
 add_executable(test_abi_guard_mismatch test_abi_guard.c)
 target_link_libraries(test_abi_guard_mismatch PRIVATE sm_framework_test unity_lib)

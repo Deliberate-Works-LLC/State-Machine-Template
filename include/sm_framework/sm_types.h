@@ -278,8 +278,10 @@ typedef struct {
                                         dwell has elapsed -- the effective timeout
                                         transition time is max(timeout_ms,
                                         min_dwell_ms). */
-#if SM_FEATURE_HSM
-    uint16_t parent;               /**< Parent state index (UINT16_MAX = no parent) */
+#if SM_FEATURE_PARENT_FALLBACK
+    uint16_t parent;               /**< Parent state index (UINT16_MAX = no parent).
+                                        Handler lookup only; the parent's entry and
+                                        exit actions never run (see sm_config.h). */
 #endif
 } SM_StateDesc_t;
 
@@ -505,7 +507,7 @@ struct SM_Context {
     ^ ((uint32_t)(SM_FEATURE_STATISTICS)          << 27) \
     ^ ((uint32_t)(SM_FEATURE_ASSERT)              << 28) \
     ^ ((uint32_t)(SM_FEATURE_DEBUG)               << 29) \
-    ^ ((uint32_t)(SM_FEATURE_HSM)                 << 30) )
+    ^ ((uint32_t)(SM_FEATURE_PARENT_FALLBACK)     << 30) )
 
 #ifdef __cplusplus
 }

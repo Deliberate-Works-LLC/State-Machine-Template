@@ -73,7 +73,9 @@ state-machine-template/
 │                               # 10 tests each: NULL/edge contracts per subsystem
 │   ├── test_abi_guard.c        # 13 tests: SM_Init 105/106/107 + ABI mismatch reproduction
 │   ├── test_isr_interleave.c   # 12 tests: injected ISR at critical-section seams (W2a)
-│                               # (272 RUN_TEST cases across 22 suites; 26 ctest targets)
+│   ├── test_parent_fallback.c  # 8 tests: parent-chain lookup, depth bound, documented no-entry/exit limit (W4)
+│   ├── test_parent_alias.c     # 3 tests: deprecated SM_FEATURE_HSM / SM_HSM_MAX_DEPTH names (W4)
+│                               # (283 RUN_TEST cases across 24 suites; 28 ctest targets)
 ├── CMakeLists.txt          # Build system (cmake 3.15+, C99)
 ├── Quick-Guide.md          # v4.1 quick reference
 ├── MIGRATION.md            # v2→v3 migration guide
@@ -115,7 +117,7 @@ target_link_libraries(your_target sm_framework)
 - **Safety:** DIS verification on state + critical_lock, hard-bounded loops, numeric assertion IDs (SM_DEFINE_MODULE + SM_REQUIRE)
 - **Debug:** Per-module tags (16 max), runtime level enable/disable, compile-time stripping
 - **HAL:** Weak-symbol overrides for timing, critsec, watchdog, sleep, NVS, reset reason, capabilities
-- **HSM:** Optional hierarchical states (SM_FEATURE_HSM) with parent fallback
+- **HSM:** Optional parent-state handler fallback (SM_FEATURE_PARENT_FALLBACK, was SM_FEATURE_HSM; not UML hierarchy -- intermediate entry/exit actions do not run)
 - **Memory:** ~544 bytes RAM baseline (stale — measured 316 B on Cortex-M4 -Os, 2026-08-23; W6 will regenerate this from a size report), ~580 with defer queue
 
 ## Architecture Decisions (D1-D11)
@@ -146,10 +148,10 @@ See `docs_dev/task_plan.md` for full rationale. Key: D6 frontEvt, D7 DIS, D8 bou
 Directive brief: `docs_dev/state-machine-template_execution-brief_v1.0.md`
 (decisions D18–D24, work order W1–W8). Its **§0a EXECUTION STATUS** block records
 what has run. **W1, W2a, W2b, W3 are DONE** (commits `77a1a11`, `609b93f`,
-`ffdc2f7`, `d437af0`). Framework is at **4.2.0**. One commit per item; do not
+`ffdc2f7`, `d437af0`); **W4 DONE 2026-12-24** (commit recorded in the brief's §0a). Framework is at **4.2.0**. One commit per item; do not
 batch. §5's verification protocol is mandatory.
 
-- [ ] **W4 — parent-fallback rename (D19).** `SM_FEATURE_HSM` →
+- [x] **W4 — parent-fallback rename (D19). DONE 2026-12-24.** `SM_FEATURE_HSM` →
       `SM_FEATURE_PARENT_FALLBACK`, `SM_HSM_MAX_DEPTH` → `SM_PARENT_MAX_DEPTH`,
       deprecated alias for one minor version. Compile it under test — that is
       what clears the G10 WARN honestly — with a 3-level chain asserting that
@@ -287,6 +289,30 @@ including `error_recovery_example.c`, whose Phase 1 was **titled**
 "Auto-Recovery" while its body honestly cleared the error by hand. That example
 is the one whose stdout deliberately changed; the other five are still
 banner-only against the golden baseline.
+
+**W4 (D19) -- DONE 2026-12-24.** `SM_FEATURE_HSM` -> `SM_FEATURE_PARENT_FALLBACK`,
+`SM_HSM_MAX_DEPTH` -> `SM_PARENT_MAX_DEPTH`, including the fifth site the brief
+missed (`SM_ABI_FINGERPRINT` bit 30). The old names still work for one minor
+version and emit `#warning` (`#pragma message` off GNU/clang); defining both
+spellings with different values is an `#error`; `SM_NO_DEPRECATION_WARNINGS`
+silences the warning. The dangling `sm_find_transition_hsm` reference is gone
+(the code is `sm_resolve_transition`). The region is now compiled under test by
+a second test library, `sm_framework_test_pf` (`PARENT_FALLBACK=1U`,
+`PARENT_MAX_DEPTH=3U`), not by flipping the main one: the `parent` field changes
+`SM_StateDesc_t`, so every flat test's positional initialiser would silently get
+`parent = 0`. `test_parent_fallback` (8 cases): handler at parent, at
+grandparent, depth bound (great-grandparent not reached), child wins over
+parent, unhandled event, and two cases that assert intermediate entry/exit do
+NOT run -- the documented limit, commented as such. `test_parent_alias` (3)
+proves the deprecated names select the feature. G10 WARN cleared because the
+code is compiled and run; graph 8 -> 7 WARN, 0 ERROR; the seven left are the
+G7 set, which W5 owns. Examples byte-identical to the pre-W4 golden run.
+Detector proof: against pre-W4 HEAD the new tests cannot compile (names do not
+exist), which proves dependency only, so the engine was mutated: removing the
+parent walk fails 4 of 8; widening the loop bound to `<=` trips invariant 220
+and aborts the run at the depth case. Not tested: the `#error` on conflicting
+spellings and the warning text itself -- checked by hand with `gcc -fsyntax-only`
+(conflict -> 1 error, agreeing values -> 0, deprecated name -> warning).
 
 Detector proof: new API cannot fail against pre-W3 HEAD except by link error,
 which proves dependency, not detection — so the accessors were **mutated**

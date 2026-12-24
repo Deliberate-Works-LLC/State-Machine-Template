@@ -157,14 +157,45 @@
  * FEATURE FLAGS
  * ===========================================================================*/
 
+/* Deprecated v4.1 spelling SM_FEATURE_HSM: honoured for one minor version
+ * (removed in v4.3). It selects the same feature and warns (define
+ * SM_NO_DEPRECATION_WARNINGS to silence the warning while migrating). If both names are
+ * defined they must agree. Handled before the default below so the alias can
+ * supply the value. */
+#ifdef SM_FEATURE_HSM
+#  ifndef SM_NO_DEPRECATION_WARNINGS
+#    if defined(__GNUC__) || defined(__clang__)
+#      warning "SM_FEATURE_HSM is deprecated: use SM_FEATURE_PARENT_FALLBACK (MIGRATION.md, v4.1 to v4.2)"
+#    else
+#      pragma message("SM_FEATURE_HSM is deprecated: use SM_FEATURE_PARENT_FALLBACK")
+#    endif
+#  endif
+#  ifndef SM_FEATURE_PARENT_FALLBACK
+#    define SM_FEATURE_PARENT_FALLBACK SM_FEATURE_HSM
+#  elif (SM_FEATURE_PARENT_FALLBACK) != (SM_FEATURE_HSM)
+#    error "SM_FEATURE_HSM (deprecated) and SM_FEATURE_PARENT_FALLBACK are both defined with different values"
+#  endif
+#endif
+
 /**
- * @brief Enable hierarchical state machine (HSM) support
+ * @brief Enable parent-state handler fallback
  *
  * When 0 (default): flat FSM, no parent field in state descriptors.
- * When 1: each SM_StateDesc_t has a parent field for nested states.
+ * When 1: each SM_StateDesc_t has a parent field. If the current state has no
+ * transition for an event, the engine looks in the parent, then the
+ * grandparent, up to SM_PARENT_MAX_DEPTH states in all.
+ *
+ * This is NOT a UML hierarchical state machine. It is handler lookup only:
+ * no least common ancestor, no exit/entry actions for the states between
+ * source and target, no initial substates, no history. A transition found in
+ * an ancestor exits the CURRENT state and enters the target; the ancestors'
+ * on_exit / on_entry never run. Real hierarchy is a planned v5.0 item.
+ *
+ * Renamed from SM_FEATURE_HSM in v4.2: the old name promised more than the
+ * code delivers.
  */
-#ifndef SM_FEATURE_HSM
-#define SM_FEATURE_HSM               (0U)
+#ifndef SM_FEATURE_PARENT_FALLBACK
+#define SM_FEATURE_PARENT_FALLBACK   (0U)
 #endif
 
 /**
@@ -251,15 +282,32 @@
 #define SM_DEFER_QUEUE_SIZE          (4U)
 #endif
 
+/* Deprecated v4.1 spelling SM_HSM_MAX_DEPTH: see SM_FEATURE_HSM above. */
+#ifdef SM_HSM_MAX_DEPTH
+#  ifndef SM_NO_DEPRECATION_WARNINGS
+#    if defined(__GNUC__) || defined(__clang__)
+#      warning "SM_HSM_MAX_DEPTH is deprecated: use SM_PARENT_MAX_DEPTH (MIGRATION.md, v4.1 to v4.2)"
+#    else
+#      pragma message("SM_HSM_MAX_DEPTH is deprecated: use SM_PARENT_MAX_DEPTH")
+#    endif
+#  endif
+#  ifndef SM_PARENT_MAX_DEPTH
+#    define SM_PARENT_MAX_DEPTH SM_HSM_MAX_DEPTH
+#  elif (SM_PARENT_MAX_DEPTH) != (SM_HSM_MAX_DEPTH)
+#    error "SM_HSM_MAX_DEPTH (deprecated) and SM_PARENT_MAX_DEPTH are both defined with different values"
+#  endif
+#endif
+
 /**
- * @brief Maximum HSM nesting depth
+ * @brief Maximum parent-chain length searched by parent fallback
  *
- * Only used when SM_FEATURE_HSM == 1. Bounds parent-chain traversal when
- * resolving transitions (parent fallback); full LCA entry/exit chains are not
- * implemented — see `sm_find_transition_hsm` in sm_engine.c.
+ * Only used when SM_FEATURE_PARENT_FALLBACK == 1. Counts the current state
+ * plus its ancestors: a value of 3 reaches the grandparent. Bounds the
+ * traversal inside sm_resolve_transition (sm_engine.c). Full LCA entry/exit
+ * chains are not implemented; see SM_FEATURE_PARENT_FALLBACK.
  */
-#ifndef SM_HSM_MAX_DEPTH
-#define SM_HSM_MAX_DEPTH             (6U)
+#ifndef SM_PARENT_MAX_DEPTH
+#define SM_PARENT_MAX_DEPTH          (6U)
 #endif
 
 /* =============================================================================

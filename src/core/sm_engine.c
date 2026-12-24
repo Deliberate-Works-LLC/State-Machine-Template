@@ -17,7 +17,7 @@
  *   - Min dwell time enforcement (re-checked per drained event)
  *   - Bounded event drain: up to SM_MAX_EVENTS_PER_PROCESS per SM_Process
  *   - Atomic transitions: exit -> action -> state update -> entry in one call
- *   - HSM parent-state fallback (optional, SM_FEATURE_HSM)
+ *   - Parent-state handler fallback (optional, SM_FEATURE_PARENT_FALLBACK)
  *   - Hard-bounded loops with SM_INVARIANT
  *
  * No extern globals. No heap. No application-specific state definitions.
@@ -236,17 +236,17 @@ static const SM_Transition_t *sm_find_transition(
  * @brief Find a transition for (current state, event) across all tables
  *
  * Searches the const flash table, then the runtime table (if enabled).
- * With SM_FEATURE_HSM, walks up the parent chain (bounded by
- * SM_HSM_MAX_DEPTH) when the current state has no handler.
+ * With SM_FEATURE_PARENT_FALLBACK, walks up the parent chain (bounded by
+ * SM_PARENT_MAX_DEPTH) when the current state has no handler.
  */
 static const SM_Transition_t *sm_resolve_transition(
     SM_Handle_t sm, uint16_t from_state, uint16_t event, uint32_t data)
 {
-#if SM_FEATURE_HSM
+#if SM_FEATURE_PARENT_FALLBACK
     uint16_t state = from_state;
 
-    for (uint8_t depth = 0U; depth < SM_HSM_MAX_DEPTH; depth++) {
-        SM_INVARIANT(220, depth < SM_HSM_MAX_DEPTH);
+    for (uint8_t depth = 0U; depth < SM_PARENT_MAX_DEPTH; depth++) {
+        SM_INVARIANT(220, depth < SM_PARENT_MAX_DEPTH);
 
         const SM_Transition_t *t = sm_find_transition(
             sm->config->transitions, sm->config->transition_count,
@@ -287,7 +287,7 @@ static const SM_Transition_t *sm_resolve_transition(
 #endif
 
     return t;
-#endif /* SM_FEATURE_HSM */
+#endif /* SM_FEATURE_PARENT_FALLBACK */
 }
 
 /**

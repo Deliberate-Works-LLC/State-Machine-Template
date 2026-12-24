@@ -327,7 +327,7 @@ SM_Debug_HexDump(buffer, 32);
 | `SM_DEBUG_MSG_MAX_LEN` | 128 | Max single debug message length (bytes) |
 | `SM_TASK_PERIOD_MS` | 10 | Expected SM_Process() call interval (ms) |
 | `SM_DEFER_QUEUE_SIZE` | 4 | Deferred event queue depth (1-32) |
-| `SM_HSM_MAX_DEPTH` | 6 | Max HSM nesting depth |
+| `SM_PARENT_MAX_DEPTH` | 6 | Max parent-chain length searched by parent fallback |
 
 ### Feature Flags
 
@@ -338,7 +338,7 @@ SM_Debug_HexDump(buffer, 32);
 | `SM_FEATURE_TIME_EVENTS` | 1 | Time event subsystem |
 | `SM_FEATURE_MAX_TIME_EVENTS` | 16 | Hard bound on time event list walk |
 | `SM_FEATURE_DEFER` | 0 | Deferred event queue |
-| `SM_FEATURE_HSM` | 0 | Hierarchical state machine support |
+| `SM_FEATURE_PARENT_FALLBACK` | 0 | Parent-state handler lookup (not UML HSM; intermediate entry/exit actions do not run) |
 | `SM_FEATURE_RUNTIME_TRANSITIONS` | 0 | Runtime transition table modification |
 | `SM_FEATURE_STATISTICS` | 0 | Transition/event/timeout counters |
 

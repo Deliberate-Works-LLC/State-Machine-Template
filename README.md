@@ -22,7 +22,7 @@ v4.0 corrected the engine's execution semantics: strict-FIFO event delivery for 
 - **Safety** -- DIS verification on state and critical_lock, hard-bounded loops, numeric assertion IDs via `SM_DEFINE_MODULE` + `SM_REQUIRE`
 - **Debug** -- per-module tags (16 max), runtime level enable/disable, compile-time stripping to zero overhead, HexDump
 - **HAL** -- weak-symbol overrides for timing, critical sections, watchdog, sleep, NVS, reset reason, platform capabilities
-- **HSM** -- optional hierarchical states (`SM_FEATURE_HSM`) with parent fallback dispatch
+- **Parent fallback** -- optional parent-state handler lookup (`SM_FEATURE_PARENT_FALLBACK`, renamed from `SM_FEATURE_HSM` in v4.2). It is not UML hierarchy: no least common ancestor, and the entry/exit actions of intermediate states do not run. Real hierarchy is planned for v5.0
 - **C99 standard** -- `_Static_assert` on C11+, negative-array fallback on C99
 
 ## Quick Start
@@ -167,7 +167,7 @@ The same applies to any macro that changes `SM_Context_t`'s layout -- `SM_EVENT_
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `SM_FEATURE_HSM` | 0 | Hierarchical states with parent fallback |
+| `SM_FEATURE_PARENT_FALLBACK` | 0 | Parent-state handler lookup (not UML HSM: intermediate entry/exit actions do not run, no LCA, no initial substates, no history; `smgen` rejects a `parent` key) |
 | `SM_FEATURE_RUNTIME_TRANSITIONS` | 0 | `SM_AddTransition()` API for runtime table modification |
 | `SM_FEATURE_STATISTICS` | 0 | Transition counts, event counts, per-state entry counts |
 | `SM_FEATURE_DEBUG` | 1 | Debug output subsystem (0 = all debug compiles to zero) |
@@ -378,7 +378,7 @@ Optimize for constrained targets:
 
 ## Testing
 
-The framework includes 272 `RUN_TEST` cases across 22 suites (23 test files under `tests/`; `test_platform.c` is a stub with no cases), built on [Unity](https://github.com/ThrowTheSwitch/Unity) v2.6.0 (fetched automatically via CMake `FetchContent`). Measured directly (`grep -c RUN_TEST tests/*.c`, 2026-08-27); see `CLAUDE.md`'s Directory Structure section for the full per-suite breakdown.
+The framework includes 283 `RUN_TEST` cases across 24 suites (25 test files under `tests/`; `test_platform.c` is a stub with no cases), built on [Unity](https://github.com/ThrowTheSwitch/Unity) v2.6.0 (fetched automatically via CMake `FetchContent`). Measured directly (`grep -c RUN_TEST tests/*.c`, 2026-12-24); see `CLAUDE.md`'s Directory Structure section for the full per-suite breakdown.
 
 Build and run:
 
@@ -396,7 +396,7 @@ MIT License. See [LICENSE](LICENSE).
 
 | Version | Date | Description |
 |---------|------|-------------|
-| **v4.2.0** | 2026-08-23 | Hardening release (W1-W3): `SM_ABI_FINGERPRINT` closes the remaining build-consistency holes across separately-compiled units, a runtime ISR-interleaving test harness validates critical-section seams (W2a), DIS write-atomicity (G16) proven against a known-bad revision via Graphify (W2b), and the MINOR error tier gains accessors while no longer claiming an auto-recovery it doesn't perform (W3). |
+| **v4.2.0** | 2026-08-23 | Hardening release (W1-W4): `SM_ABI_FINGERPRINT` closes the remaining build-consistency holes across separately-compiled units, a runtime ISR-interleaving test harness validates critical-section seams (W2a), DIS write-atomicity (G16) proven against a known-bad revision via Graphify (W2b), and the MINOR error tier gains accessors while no longer claiming an auto-recovery it doesn't perform (W3); `SM_FEATURE_HSM` is renamed `SM_FEATURE_PARENT_FALLBACK` (and `SM_HSM_MAX_DEPTH` -> `SM_PARENT_MAX_DEPTH`) because it only ever did parent handler lookup, now compiled and tested, old names deprecated until v4.3 (W4). |
 | v4.1.0 | 2026-08-22 | Build-consistency release: `SM_EVT_TIMEOUT` is a fixed reserved id (0xFFFF) instead of `SM_EVENT_COUNT`, FSM dimensions set once per build and propagated to every target, `SM_Init` rejects a mismatched build, DIS field/shadow pairs written atomically, `SM_Reset` disarms the timer schedule, `SM_TimeEvt_Init` no longer truncates the timer list, `SM_DeferEvent` validates event ids. See MIGRATION.md |
 | **v4.0.0** | 2026-08-03 | Semantic correction release: strict-FIFO event delivery for all sources, atomic exit→action→entry transitions, bounded multi-event drain per SM_Process, millisecond deadline-based drift-free time events with enforced capacity, public SM_EVT_TIMEOUT, exact SM_EventQueueIsFull, true front-insert recall that preserves the event on a full queue. See MIGRATION.md |
 | v3.0.0 | 2026-04-18 | Complete rewrite: handle-based multi-instance, state-agnostic, QP/C patterns (frontEvt, DIS, time events, deferred events), 3-tier error handler, per-module debug tags, weak-symbol HAL with watchdog/sleep/NVS/capabilities, 118 unit tests |

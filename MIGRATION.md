@@ -79,6 +79,16 @@ reproduction, wired into `ctest` so it cannot regress silently.
   not a preprocessor constant (`sizeof` participates), so it cannot appear in
   `#if` or `SM_STATIC_ASSERT`.
 
+- **`SM_FEATURE_HSM` is now `SM_FEATURE_PARENT_FALLBACK`, and
+  `SM_HSM_MAX_DEPTH` is now `SM_PARENT_MAX_DEPTH`.** The feature only ever
+  looked for a handler in the parent chain; it never ran the entry or exit
+  actions of intermediate states, and it has no initial substates or history.
+  The new name says so. The old names still work in v4.2 and emit a compiler
+  warning (`#warning`; `#pragma message` on non-GNU compilers); they are
+  removed in v4.3. Defining both spellings with different values is an
+  `#error`. Replace `-DSM_FEATURE_HSM=1U` with `-DSM_FEATURE_PARENT_FALLBACK=1U`.
+  `smgen` still rejects a `parent` key.
+
 ## Not changed
 
 - No engine semantics change. All six examples produce byte-identical output to
@@ -749,7 +759,7 @@ New platform functions with weak defaults:
 
 | Flag | Default | Purpose |
 |------|---------|---------|
-| `SM_FEATURE_HSM` | 0 | Hierarchical states with parent fallback |
+| `SM_FEATURE_PARENT_FALLBACK` | 0 | Parent-state handler lookup (was `SM_FEATURE_HSM`) |
 | `SM_FEATURE_RUNTIME_TRANSITIONS` | 0 | `SM_AddTransition()` at runtime |
 | `SM_FEATURE_STATISTICS` | 0 | Transition/event counters |
 | `SM_FEATURE_TIME_EVENTS` | 1 | Software timers |
@@ -800,7 +810,7 @@ mandatory; everything else has sensible defaults.
 #define SM_FEATURE_STATISTICS     (0U)
 #define SM_FEATURE_TIME_EVENTS    (1U)
 #define SM_FEATURE_DEFER          (0U)
-#define SM_FEATURE_HSM            (0U)
+#define SM_FEATURE_PARENT_FALLBACK (0U)
 ```
 
 ### Key differences

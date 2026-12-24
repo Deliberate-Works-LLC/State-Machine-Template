@@ -391,7 +391,8 @@ def test_inventory(root: Path, g: Graph) -> TestInventory:
 LAYOUT_MACROS = ("SM_STATE_COUNT", "SM_EVENT_COUNT", "SM_EVENT_QUEUE_SIZE",
                  "SM_ERROR_HISTORY_SIZE", "SM_STATE_HISTORY_DEPTH",
                  "SM_MAX_TRANSITIONS", "SM_DEFER_QUEUE_SIZE",
-                 "SM_FEATURE_HSM", "SM_FEATURE_RUNTIME_TRANSITIONS",
+                 "SM_FEATURE_PARENT_FALLBACK", "SM_FEATURE_HSM",
+                 "SM_FEATURE_RUNTIME_TRANSITIONS",
                  "SM_FEATURE_STATISTICS", "SM_FEATURE_TIME_EVENTS",
                  "SM_FEATURE_DEFER")
 CMAKE_DEFS_RE = re.compile(
