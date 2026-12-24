@@ -42,7 +42,8 @@ nothing had leaked. `.gitignore` now uses a `build*/` glob.
 | W5 HAL disposition | **DONE** 2026-12-24 | `5123cb7` |
 | W6 doc/measurement truth | **DONE** 2026-12-24 | `8c370a5` |
 | W7 test-build divergence | **DONE** 2026-12-24 | `b775943` |
-| W8 feature matrix + CI | **DONE** 2026-12-24 | see `git log` (`v4.2 W8`); workflow file not yet run on Actions |
+| W8 feature matrix + CI | **DONE** 2026-12-24 | `eac35ba`; workflow file not yet run on Actions |
+| W9 CRITICAL lock vs docs (added after the brief, from the todo archive) | **DONE** 2026-12-24 (docs corrected, behaviour unchanged) | see `git log` (`v4.2 W9`) |
 
 W2b was taken before W2a: it is the item that retires the "DIS unproven"
 caveat, and knowing what G16 already covers is what keeps W2a's claims honest.

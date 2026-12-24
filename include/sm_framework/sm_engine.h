@@ -153,7 +153,9 @@ bool SM_GetNextDeadline(SM_Handle_t sm, uint32_t *out_ms);
  *
  * @param sm Handle to the state machine instance
  *
- * @note Will NOT reset if critical error lock is active.
+ * @note Does nothing while the critical error lock is active (it logs a
+ *       warning and returns). SM_Reset is therefore NOT a way out of
+ *       SM_ERROR_CRITICAL; only a hardware or watchdog reset is.
  */
 void SM_Reset(SM_Handle_t sm);
 

@@ -131,7 +131,9 @@ void SM_Error_Clear(SM_Handle_t sm)
     sm->error.current.recovered = false;
     sm->error.minor_active = false;
 
-    /* critical_lock is NOT cleared -- requires SM_Reset or HW reset.
+    /* critical_lock is NOT cleared. Nothing in the API clears it: SM_Reset
+     * returns early while it is set (sm_engine.c) and SM_Process does no work.
+     * Only a hardware or watchdog reset recovers the machine (v4.2 W9).
      * DIS shadow remains consistent (unchanged since last write). */
 }
 

@@ -233,7 +233,7 @@ SM_FlushDeferred(sm);
 
 ## Error Handling
 
-Two enforced tiers and one informational: MINOR (recorded and queryable -- the framework takes no action, you decide what a minor error means), NORMAL (managed), CRITICAL (system lock).
+Two enforced tiers and one informational: MINOR (recorded and queryable -- the framework takes no action, you decide what a minor error means), NORMAL (managed), CRITICAL (system lock: `SM_Process` halts and `SM_Reset` refuses; only a hardware or watchdog reset clears it).
 
 ```c
 /* Report errors */
@@ -248,7 +248,7 @@ if (SM_Error_IsMinorActive(sm) && SM_Error_GetMinorTimestamp(sm, &since)) {
     }
 }
 SM_Error_Report(sm, SM_ERROR_NORMAL, 0x10);    /* managed recovery */
-SM_Error_Report(sm, SM_ERROR_CRITICAL, 0xFF);  /* system lock, requires reset */
+SM_Error_Report(sm, SM_ERROR_CRITICAL, 0xFF);  /* system lock: only a hardware/watchdog reset clears it */
 
 /* Register recovery callback */
 static bool my_recovery(SM_Handle_t sm, uint16_t error_code) {

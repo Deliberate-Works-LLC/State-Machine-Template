@@ -151,7 +151,7 @@ See `docs_dev/task_plan.md` for full rationale. Key: D6 frontEvt, D7 DIS, D8 bou
 Directive brief: `docs_dev/state-machine-template_execution-brief_v1.0.md`
 (decisions D18–D24, work order W1–W8). Its **§0a EXECUTION STATUS** block records
 what has run. **W1, W2a, W2b, W3 are DONE** (commits `77a1a11`, `609b93f`,
-`ffdc2f7`, `d437af0`); **W4, W5, W6, W7, W8 DONE 2026-12-24** (see the brief's §0a and `git log`). Framework is at **4.2.0**. One commit per item; do not
+`ffdc2f7`, `d437af0`); **W4, W5, W6, W7, W8, W9 DONE 2026-12-24** (see the brief's §0a and `git log`). Framework is at **4.2.0**. One commit per item; do not
 batch. §5's verification protocol is mandatory.
 
 - [x] **W4 — parent-fallback rename (D19). DONE 2026-12-24.** `SM_FEATURE_HSM` →
@@ -187,6 +187,20 @@ batch. §5's verification protocol is mandatory.
       config breaks every `TEST_EXPECT_ASSERT` case and must instead assert the
       return-value path — which is finding 3.4's untested branch and the whole
       reason that config matters. Budget for it.
+- [x] **W9 — `SM_ERROR_CRITICAL` is unrecoverable and the docs said otherwise. DONE
+      2026-12-24, docs corrected, behaviour NOT changed (owner decision pending).**
+      `SM_Reset` returns while `critical_lock` is set and `SM_Process` does no work,
+      so only a hardware or watchdog reset clears the lock; `sm_error.c`, `sm_error.h`,
+      `sm_types.h`, `sm_engine.h`, README and Quick-Guide now say that. Existing tests
+      already pin the behaviour (`test_engine.c` TEST 20, `test_error.c` TEST 6,
+      `test_integration.c`). The alternative -- a documented `SM_Reset` path through
+      the lock -- would change a safety property (a CRITICAL machine is today stuck
+      until the watchdog fires) and was not taken without the owner. Note for that
+      decision: `SM_Init` memsets the whole context, so calling it again on a locked
+      context does clear the lock (and the error history); this is not documented
+      as a recovery path and has no test. With `SM_FEATURE_WATCHDOG` on, a locked
+      machine stops being fed and the hardware resets; without it, a device with no
+      exposed reset is stuck, which is the c-bone finding that raised this.
 
 Still open from the 2026-08-22 dossier, unchanged: 1.5 internal transitions,
 1.13 multicore, 3.4 assert-then-return, 3.6 unshadowed DIS fields, 5.5 binary

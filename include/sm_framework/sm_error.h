@@ -15,7 +15,9 @@
  *             never was: the flag had no reader anywhere in the framework and
  *             no public accessor. See MIGRATION.md v4.1 -> v4.2.)
  *   NORMAL:   Managed recovery, application drives recovery logic
- *   CRITICAL: System lock, requires hardware reset or watchdog
+ *   CRITICAL: System lock. SM_Process does nothing and SM_Reset refuses while
+ *             it is set; only a hardware or watchdog reset clears it
+ *             (SM_FEATURE_WATCHDOG stops being fed, so the reset follows)
  *
  * All functions take SM_Handle_t -- errors are per-instance.
  * DIS (Duplicate Inverse Storage) protects critical_lock from corruption.
@@ -49,7 +51,8 @@ extern "C" {
  *   MINOR:    Records the error and stamps the time. Nothing else -- the
  *             application decides what, if anything, to do about it.
  *   NORMAL:   Sets current error, application should enter recovery
- *   CRITICAL: Sets critical_lock, system is locked
+ *   CRITICAL: Sets critical_lock. The machine is halted until a hardware or
+ *             watchdog reset; neither SM_Reset nor SM_Error_Clear lifts it
  *
  * @param sm    Handle to the state machine instance
  * @param level Error severity level
@@ -63,7 +66,8 @@ bool SM_Error_Report(SM_Handle_t sm, SM_ErrorLevel_t level, uint16_t code);
  *
  * Resets current error to SM_ERROR_NONE and clears stored state index and
  * timestamp on the current record.
- * Does NOT clear critical lock -- that requires SM_Reset() or hardware reset.
+ * Does NOT clear critical lock. Nothing in the API does: SM_Reset() refuses
+ * while it is set, so only a hardware or watchdog reset clears it.
  *
  * @note An error timestamp of 0 ms is valid at boot; after Clear, 0 means “no
  *       timestamp recorded,” not necessarily boot time.

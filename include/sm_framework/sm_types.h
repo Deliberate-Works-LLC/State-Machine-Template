@@ -294,7 +294,8 @@ typedef struct {
  *
  * MINOR:    Recorded and queryable; the application defines the policy
  * NORMAL:   Managed recovery, application handles
- * CRITICAL: System lock, requires reset
+ * CRITICAL: System lock; SM_Process halts and SM_Reset refuses. Only a
+ *           hardware or watchdog reset clears it.
  */
 typedef enum {
     SM_ERROR_NONE = 0,        /**< No error */
