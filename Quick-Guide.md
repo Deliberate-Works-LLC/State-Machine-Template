@@ -410,6 +410,6 @@ mkdir build && cd build
 cmake .. -DBUILD_EXAMPLES=ON -DBUILD_TESTS=ON && cmake --build . && ctest
 ```
 
-**Memory:** ~544 bytes RAM baseline. ~580 with deferred events. Zero heap.
+**Memory:** `SM_Context_t` is 316 B at defaults (396 B with deferred events, 348 B with statistics), measured on Cortex-M4 `-Os` with SM_STATE_COUNT=4 (see README, Memory Footprint). Zero heap.
 
 **Standard:** C99. All headers have `extern "C"` guards for C++ compatibility.

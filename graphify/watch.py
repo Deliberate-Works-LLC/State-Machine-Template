@@ -18,6 +18,8 @@ Outputs (graphify-out/, gitignored):
     wiki/index.md     per-file navigation
     graph.json        typed nodes/edges/metrics/findings for downstream tools
     graph.html        self-contained interactive viewer (no external assets)
+    SIZE_REPORT.md    measured RAM/flash (Cortex-M4, -Os); only when an ARM GCC is
+    size_report.json  on PATH, otherwise skipped and reported as such
 """
 
 from __future__ import annotations
@@ -33,6 +35,7 @@ from .link import (abi_check, bind_callbacks, crosscheck_models, docs_xref,
 from .machines import extract_machines, render_machines
 from .pytools import build_pygraph
 from .render import analyze, graph_json, render_html, render_report, render_wiki
+from . import size_report
 
 OUT_DIR = "graphify-out"
 TEST_DEF_RE = re.compile(r"^\s*(SM_\w+)=(\S+)\s*$", re.MULTILINE)
@@ -75,6 +78,7 @@ def _rebuild_code(root: Path) -> None:
     (out / "graph.json").write_text(json.dumps(data, indent=1),
                                     encoding="utf-8")
     (out / "graph.html").write_text(render_html(data), encoding="utf-8")
+    sized = size_report.write(root, out)   # None without arm-none-eabi-gcc
 
     g = a.g
     warn = sum(1 for m in a.machines
@@ -89,6 +93,13 @@ def _rebuild_code(root: Path) -> None:
           f"{len(g.assertions)} assertions, "
           f"{len(a.machines)} machines ({warn} app WARN), "
           f"G-checks: {ge} ERROR / {gw} WARN -> {OUT_DIR}/")
+    if sized is None:
+        print("graphify: size report skipped (arm-none-eabi-gcc not on PATH)")
+    else:
+        d = sized["configs"]["default"]
+        print(f"graphify: size report: SM_Context_t {d['context_bytes']} B, "
+              f"library {d['flash_bytes']} B flash / "
+              f"{d['static_ram_bytes']} B static RAM (Cortex-M4 -Os)")
 
 
 if __name__ == "__main__":

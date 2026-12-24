@@ -38,9 +38,9 @@ nothing had leaked. `.gitignore` now uses a `build*/` glob.
 | W2b graphify G16 | **DONE** | `ffdc2f7` |
 | W2a ISR harness | **DONE** | `609b93f` |
 | W3 MINOR accessors | **DONE** | `d437af0` |
-| W4 parent-fallback rename | **DONE** 2026-12-24 | see `git log` (`v4.2 W4`) |
-| W5 HAL disposition | **DONE** 2026-12-24 | see `git log` (`v4.2 W5`) |
-| W6 doc/measurement truth | open | — |
+| W4 parent-fallback rename | **DONE** 2026-12-24 | `19e4f32` |
+| W5 HAL disposition | **DONE** 2026-12-24 | `5123cb7` |
+| W6 doc/measurement truth | **DONE** 2026-12-24 | see `git log` (`v4.2 W6`) |
 | W7 test-build divergence | open | — |
 | W8 feature matrix + CI | open | — |
 

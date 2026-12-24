@@ -9,18 +9,22 @@
  *
  * USAGE:
  *   1. Copy this file: cp config/sm_config_template.h your_project/app_config.h
- *   2. Define SM_STATE_COUNT and SM_EVENT_COUNT (REQUIRED)
- *   3. Override any other defaults as needed
+ *   2. Give SM_STATE_COUNT and SM_EVENT_COUNT to the BUILD SYSTEM, for every
+ *      target including the framework's own sources:
+ *          cmake -DSM_STATE_COUNT=4 -DSM_EVENT_COUNT=6 ..
+ *      or force-include this file into every target:
+ *          target_compile_options(<tgt> PRIVATE -include app_config.h)
+ *      Defining them in this header and including it only from your own
+ *      sources does NOT work: the framework is compiled with different values
+ *      and SM_Init rejects the build (assertion 105/106). The block below
+ *      explains why; the same rule covers every layout-changing macro.
+ *   3. Override any other defaults as needed (same rule for the layout ones)
  *   4. Add app_config.h include path to your build system
  *   5. #include "app_config.h" before #include "sm_framework/sm_framework.h"
  */
 
 #ifndef APP_CONFIG_H
 #define APP_CONFIG_H
-
-/* =============================================================================
- * REQUIRED: Application MUST define these
- * ===========================================================================*/
 
 /* =============================================================================
  * BUILD-WIDE DIMENSIONS -- READ THIS FIRST (v4.1)
@@ -51,7 +55,7 @@
  * ===========================================================================*/
 
 /**
- * @brief Number of states in your FSM
+ * @brief Number of states in your FSM  (REQUIRED -- set per build, see above)
  *
  * Must be at least the number of entries in your state enum.
  * The framework does NOT define any states -- you define your own.
@@ -65,7 +69,7 @@
 #endif
 
 /**
- * @brief Number of events in your FSM
+ * @brief Number of events in your FSM  (REQUIRED -- set per build, see above)
  *
  * Must be at least the number of entries in your event enum. The reserved
  * id SM_EVT_TIMEOUT (0xFFFF) sits outside this range and costs you nothing.

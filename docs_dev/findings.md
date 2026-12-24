@@ -123,6 +123,8 @@ v4.0 semantics are FIFO among deferred events with true front insertion
 | **Total static RAM** | **~544** | ~50% reduction from v2 |
 | **With defer queue** | **~580** | Still well under 1 KB |
 
+> **2026-12-24 annotation (v4.2 W6):** the two totals above were never measured. Measured on Cortex-M4 `-Os`: `SM_Context_t` is 316 B at defaults and 396 B with defer. The error handler is 184 B, not ~340, and the defer queue is a full `SM_EventQueue_t` (80 B), not 36. See `graphify-out/SIZE_REPORT.md` (`python -m graphify.size_report`). Original table kept as written.
+
 ## QP/C Reference Review (2026-04-18)
 
 ### Key Architecture Patterns Studied
