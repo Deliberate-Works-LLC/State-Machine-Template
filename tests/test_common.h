@@ -140,6 +140,10 @@ uint32_t test_lib_abi_fingerprint(void);
 /** SM_EVENT_QUEUE_SIZE the linked library was compiled with. */
 uint32_t test_lib_event_queue_size(void);
 
+/** SM_STATE_COUNT / SM_EVENT_COUNT the linked library was compiled with. */
+uint32_t test_lib_state_count(void);
+uint32_t test_lib_event_count(void);
+
 /**
  * @brief Verify that a code block fires an assertion.
  *

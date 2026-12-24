@@ -283,3 +283,13 @@ uint32_t test_lib_event_queue_size(void)
 {
     return (uint32_t)SM_EVENT_QUEUE_SIZE;
 }
+
+uint32_t test_lib_state_count(void)
+{
+    return (uint32_t)SM_STATE_COUNT;
+}
+
+uint32_t test_lib_event_count(void)
+{
+    return (uint32_t)SM_EVENT_COUNT;
+}

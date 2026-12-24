@@ -22,15 +22,18 @@ target_include_directories(unity_lib PUBLIC ${unity_SOURCE_DIR}/src)
 # TEST-CONFIGURED FRAMEWORK LIBRARY
 #
 # Recompiles the framework sources with ALL features enabled and links
-# against test_platform.c instead of sm_platform_weak.c. This avoids
+# against test_platform.c instead of sm_platform_weak.c. The FSM dimensions are
+# NOT written here: they come from SM_DIMENSION_DEFS (root CMakeLists.txt), the
+# same variable the shipped library uses, so a non-default configure
+# (-DSM_STATE_COUNT=6 ...) reaches the tests too. test_real_library links the
+# shipped target itself. This avoids
 # duplicate-symbol issues on Windows (SM_WEAK is empty on PE/COFF).
 # =============================================================================
 
 set(SM_TEST_DEFS_COMMON
     SM_PLATFORM_SIM=1
     SM_FEATURE_WATCHDOG=1U
-    SM_STATE_COUNT=4U
-    SM_EVENT_COUNT=8U
+    ${SM_DIMENSION_DEFS}
     SM_EVENT_QUEUE_SIZE=8U
     SM_DEFER_QUEUE_SIZE=4U
     SM_ERROR_HISTORY_SIZE=8U
@@ -128,6 +131,22 @@ add_sm_test(test_integration  test_integration.c)
 
 add_sm_test(test_abi_guard  test_abi_guard.c)
 add_sm_test(test_isr_interleave test_isr_interleave.c)
+
+# -----------------------------------------------------------------------------
+# SHIPPED LIBRARY (v4.2, W7 / F-B)
+#
+# Every other test links sm_framework_test, a private copy of the engine. This
+# one links the real `sm_framework` target so ctest exercises the PUBLIC
+# propagation of SM_STATE_COUNT / SM_EVENT_COUNT -- the v4.1 fix itself. It gets
+# its dimensions from the library target alone; the expected values below are
+# the same root cache variables, so a non-default configure is checked too.
+# -----------------------------------------------------------------------------
+add_executable(test_real_library test_real_library.c)
+target_link_libraries(test_real_library PRIVATE sm_framework unity_lib)
+target_compile_definitions(test_real_library PRIVATE
+    SM_TEST_EXPECT_STATE_COUNT=${SM_STATE_COUNT}U
+    SM_TEST_EXPECT_EVENT_COUNT=${SM_EVENT_COUNT}U)
+add_test(NAME test_real_library COMMAND test_real_library)
 
 # v4.2 W5: SM_GetNextDeadline and the opt-in watchdog kick
 add_sm_test(test_next_deadline test_next_deadline.c)

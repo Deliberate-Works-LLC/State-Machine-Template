@@ -222,8 +222,10 @@ void test_the_mismatch_changes_the_context_layout(void)
  * This is the finding, stated as a test. */
 void test_v41_dimension_guard_does_not_catch_it(void)
 {
-    TEST_ASSERT_EQUAL_UINT16(4U, (uint16_t)SM_STATE_COUNT);
-    TEST_ASSERT_EQUAL_UINT16(8U, (uint16_t)SM_EVENT_COUNT);
+    /* Was the literals 4 and 8 (the default build). Now: whatever this build's
+     * dimensions are, the application and the library agree on them. */
+    TEST_ASSERT_EQUAL_UINT32(test_lib_state_count(), (uint32_t)SM_STATE_COUNT);
+    TEST_ASSERT_EQUAL_UINT32(test_lib_event_count(), (uint32_t)SM_EVENT_COUNT);
 }
 
 /* v4.2's does. */

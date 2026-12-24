@@ -76,7 +76,8 @@ state-machine-template/
 │   ├── test_parent_fallback.c  # 8 tests: parent-chain lookup, depth bound, documented no-entry/exit limit (W4)
 │   ├── test_parent_alias.c     # 3 tests: deprecated SM_FEATURE_HSM / SM_HSM_MAX_DEPTH names (W4)
 │   ├── test_next_deadline.c    # 17 tests: SM_GetNextDeadline sources, wrap, sleep-as-told; watchdog kick contract (W5)
-│                               # (300 RUN_TEST cases across 25 suites; 30 ctest targets incl. the tickless example)
+│   ├── test_real_library.c     # 5 tests: links the SHIPPED sm_framework target, dims from the build only (W7)
+│                               # (305 RUN_TEST cases across 26 suites; 31 ctest targets incl. the tickless example)
 ├── CMakeLists.txt          # Build system (cmake 3.15+, C99)
 ├── Quick-Guide.md          # v4.1 quick reference
 ├── MIGRATION.md            # v2→v3 migration guide
@@ -150,7 +151,7 @@ See `docs_dev/task_plan.md` for full rationale. Key: D6 frontEvt, D7 DIS, D8 bou
 Directive brief: `docs_dev/state-machine-template_execution-brief_v1.0.md`
 (decisions D18–D24, work order W1–W8). Its **§0a EXECUTION STATUS** block records
 what has run. **W1, W2a, W2b, W3 are DONE** (commits `77a1a11`, `609b93f`,
-`ffdc2f7`, `d437af0`); **W4, W5, W6 DONE 2026-12-24** (see the brief's §0a and `git log`). Framework is at **4.2.0**. One commit per item; do not
+`ffdc2f7`, `d437af0`); **W4, W5, W6, W7 DONE 2026-12-24** (see the brief's §0a and `git log`). Framework is at **4.2.0**. One commit per item; do not
 batch. §5's verification protocol is mandatory.
 
 - [x] **W4 — parent-fallback rename (D19). DONE 2026-12-24.** `SM_FEATURE_HSM` →
@@ -173,7 +174,7 @@ batch. §5's verification protocol is mandatory.
       Restructure `config/sm_config_template.h`'s USAGE step 2, which still
       tells the reader to define the dimensions in that header — the exact
       thing that does not work.
-- [ ] **W7 — test-build divergence (F-B).** `tests/CMakeLists.txt` hardcodes
+- [x] **W7 — test-build divergence (F-B). DONE 2026-12-24.** `tests/CMakeLists.txt` hardcodes
       `SM_STATE_COUNT=4U` / `SM_EVENT_COUNT=8U` into a separate
       `sm_framework_test` target, so the `PUBLIC` propagation that **is** the
       v4.1 fix is never exercised by `ctest`. Derive the defs from the root
@@ -387,6 +388,29 @@ CLAUDE.md, AGENTS.md, GROK.md for the renamed macros and new APIs: only README,
 Quick-Guide, MIGRATION and this file referenced them (GEMINI.md no longer
 exists; retired 2026-08-30). Open: the 5589 B flash figure is for the four
 objects compiled separately, not a linked image.
+
+**W7 (F-B) -- DONE 2026-12-24.** `tests/CMakeLists.txt` no longer carries
+`SM_STATE_COUNT=4U` / `SM_EVENT_COUNT=8U`; the shared test defs include the root's
+`${SM_DIMENSION_DEFS}`, so `-DSM_STATE_COUNT=6 -DSM_EVENT_COUNT=10` now reaches the
+test library too (31/31 at 4/8 and at 6/10, 0 warnings). New `test_real_library`
+links the real `sm_framework` target and defines no dimensions of its own; it
+gets them only through the PUBLIC propagation, and checks them against the
+root cache variables (passed as `SM_TEST_EXPECT_*`), `SM_Init`'s build check, the
+post accept range and the reserved timeout id, and one event round trip. It
+avoids every assertion path because the real platform's `SM_Platform_Assert`
+halts. Detector proof, both directions: at pre-W7 HEAD the PUBLIC propagation
+can be removed from the root CMakeLists and ctest stays 29/29 green (examples
+off), and at 6/10 the old tests silently ran at 4/8 and passed 30/30 -- that is
+F-B, reproduced. With the new test, removing the propagation stops
+`test_real_library` compiling (`SM_STATE_COUNT must be defined`). Note: removing
+it from `sm_framework` alone is masked, because `sm_platform_defaults` also
+exports the dimensions PUBLIC and `sm_framework` links it PUBLIC; both had to
+be mutated. **One existing test was edited:** `test_abi_guard.c`'s
+`test_v41_dimension_guard_does_not_catch_it` asserted the literals 4 and 8,
+which fail at any other dimension. It now asserts the application's counts equal
+the library's (new helpers `test_lib_state_count` / `test_lib_event_count`), the
+same claim without the default baked in; flagged for the owner. Not done:
+dimensions at the extremes (255 / 65534) are W8's config 6.
 
 Detector proof: new API cannot fail against pre-W3 HEAD except by link error,
 which proves dependency, not detection — so the accessors were **mutated**

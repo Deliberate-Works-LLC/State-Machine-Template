@@ -40,8 +40,8 @@ nothing had leaked. `.gitignore` now uses a `build*/` glob.
 | W3 MINOR accessors | **DONE** | `d437af0` |
 | W4 parent-fallback rename | **DONE** 2026-12-24 | `19e4f32` |
 | W5 HAL disposition | **DONE** 2026-12-24 | `5123cb7` |
-| W6 doc/measurement truth | **DONE** 2026-12-24 | see `git log` (`v4.2 W6`) |
-| W7 test-build divergence | open | — |
+| W6 doc/measurement truth | **DONE** 2026-12-24 | `8c370a5` |
+| W7 test-build divergence | **DONE** 2026-12-24 | see `git log` (`v4.2 W7`) |
 | W8 feature matrix + CI | open | — |
 
 W2b was taken before W2a: it is the item that retires the "DIS unproven"
