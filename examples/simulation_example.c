@@ -12,6 +12,7 @@
  */
 
 #define _POSIX_C_SOURCE 199309L
+#define _DEFAULT_SOURCE            /* usleep() on glibc under -std=c99 */
 
 /* --- Application configuration --- */
 

@@ -5,10 +5,6 @@
 #   ctest           python tools/feature_matrix.py --only <name>   (ctest configs)
 #   graph + models  python -m graphify.watch .   and   python -m smgen validate --strict
 #
-# NOTE (2026-12-24): this workflow file was written and its commands were run
-# locally, but the workflow itself has NOT been run on GitHub Actions yet. The
-# first push will be its first run; expect to fix YAML or runner differences.
-#
 # Unity is downloaded by tests/CMakeLists.txt (FetchContent), so the ctest jobs
 # need network access to github.com.
 name: ci
